@@ -452,7 +452,10 @@ final class AppPreferencesTests: XCTestCase {
         let firstUpdatedRun = AppPreferences(defaults: defaults)
         XCTAssertEqual(
             firstUpdatedRun.trackedProviderIDs,
-            [.claude, .cursor, .antigravity, .copilot, .devin, .grok, .kiro, .zai]
+            [
+                .claude, .cursor, .antigravity, .copilot, .devin, .grok, .kiro, .zai,
+                .commandCode, .tokenHarbor
+            ]
         )
 
         firstUpdatedRun.setTracking(false, for: .grok)
@@ -499,7 +502,7 @@ final class AppPreferencesTests: XCTestCase {
         }
         XCTAssertEqual(
             AppPreferences(defaults: defaults).trackedProviderIDs,
-            [.claude, .codex, .kiro, .zai]
+            [.claude, .codex, .kiro, .zai, .commandCode, .tokenHarbor]
         )
     }
 
@@ -516,7 +519,7 @@ final class AppPreferencesTests: XCTestCase {
         let restored = AppPreferences(defaults: defaults)
         XCTAssertEqual(
             restored.trackedProviderIDs,
-            [.claude, .codex, .antigravity, .kiro, .zai]
+            [.claude, .codex, .antigravity, .kiro, .zai, .commandCode, .tokenHarbor]
         )
 
         restored.setTracking(false, for: .zai)
@@ -535,10 +538,37 @@ final class AppPreferencesTests: XCTestCase {
         defaults.set(true, forKey: "zaiProviderAdded.v1")
 
         let updated = AppPreferences(defaults: defaults)
-        XCTAssertEqual(updated.trackedProviderIDs, [.claude, .codex, .kiro])
+        XCTAssertEqual(
+            updated.trackedProviderIDs,
+            [.claude, .codex, .kiro, .commandCode, .tokenHarbor]
+        )
 
         updated.setTracking(false, for: .kiro)
         XCTAssertFalse(AppPreferences(defaults: defaults).isTracking(.kiro))
+    }
+
+    @MainActor
+    func testCommandCodeAndTokenHarborAreSeededOnceForExistingInstallations() throws {
+        // A 0.5.0 installation: every earlier seed ran and was saved.
+        defaults.set(
+            try JSONEncoder().encode([ProviderID.claude, .codex]),
+            forKey: "trackedProviderIDs.v1"
+        )
+        defaults.set(true, forKey: "openUsageProvidersAdded.v1")
+        defaults.set(true, forKey: "seededProvidersRestored.v1")
+        defaults.set(true, forKey: "zaiProviderAdded.v1")
+        defaults.set(true, forKey: "kiroProviderAdded.v1")
+
+        let updated = AppPreferences(defaults: defaults)
+        XCTAssertEqual(
+            updated.trackedProviderIDs,
+            [.claude, .codex, .commandCode, .tokenHarbor]
+        )
+
+        updated.setTracking(false, for: .tokenHarbor)
+        let later = AppPreferences(defaults: defaults)
+        XCTAssertFalse(later.isTracking(.tokenHarbor))
+        XCTAssertTrue(later.isTracking(.commandCode))
     }
 
     @MainActor

@@ -10,7 +10,8 @@
 <p align="center">
   <b>Every AI coding limit, right in your menu bar.</b><br>
   See how much of Claude Code, Codex, Cursor, Antigravity, GitHub Copilot,<br>
-  Devin, Grok, Kiro, and Z.ai you have left, and when it resets.
+  Devin, Grok, Kiro, Z.ai, Command Code, and Token Harbor you have left,<br>
+  and when it resets.
 </p>
 
 <p align="center">
@@ -66,6 +67,8 @@ your tools already have, so there is nothing to set up.
 | **Grok** | Weekly quota | Grok CLI's login |
 | **Kiro** | Credits, free-trial credits, and overage spend | Kiro's or `kiro-cli`'s sign-in, or `KIRO_API_KEY` |
 | **Z.ai** | GLM Coding Plan session, weekly, and web search limits | The key Claude Code or OpenCode uses, or `ZAI_API_KEY` |
+| **Command Code** | Five-hour and weekly limits | Command Code's login (`cmd login`), or `COMMAND_CODE_API_KEY` |
+| **Token Harbor** | Weekly allowance of your Pass or the free models | `tokenharbor connect`, Claude Code pointed at Token Harbor, or `TOKENHARBOR_API_KEY` |
 
 Only tools installed on your Mac get a card. A tool that's signed out stays
 visible and tells you what to do.
