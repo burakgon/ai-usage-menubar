@@ -10,6 +10,8 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
     case grok
     case kiro
     case zai
+    case commandCode
+    case tokenHarbor
 
     var id: Self { self }
 
@@ -24,6 +26,8 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .grok: "Grok"
         case .kiro: "Kiro"
         case .zai: "Z.ai"
+        case .commandCode: "Command Code"
+        case .tokenHarbor: "Token Harbor"
         }
     }
 
@@ -38,13 +42,16 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .grok: "ProviderGrok"
         case .kiro: "ProviderKiro"
         case .zai: "ProviderZAI"
+        case .commandCode: "ProviderCommandCode"
+        case .tokenHarbor: "ProviderTokenHarbor"
         }
     }
 
-    /// Z.ai has no app or CLI of its own to detect. It counts as installed
-    /// while another coding tool on this Mac holds a GLM Coding Plan key.
+    /// Z.ai and Token Harbor have no app or CLI of their own to detect. They
+    /// count as installed while another coding tool on this Mac holds a key
+    /// for them.
     var isDetectedByCredential: Bool {
-        self == .zai
+        self == .zai || self == .tokenHarbor
     }
 
     var descriptor: ProviderDescriptor {
@@ -69,6 +76,8 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .grok: ["grok"]
         case .kiro: ["kiro", "kiro-cli"]
         case .zai: []
+        case .commandCode: ["commandcode", "command-code"]
+        case .tokenHarbor: []
         }
     }
 
@@ -115,6 +124,10 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
             ]
         case .zai:
             []
+        case .commandCode:
+            ["~/.commandcode"]
+        case .tokenHarbor:
+            []
         }
     }
 
@@ -122,7 +135,8 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         switch self {
         case .cursor: .totalUsage
         case .copilot, .kiro: .credits
-        case .claude, .codex, .antigravity, .devin, .grok, .zai: .weekly
+        case .claude, .codex, .antigravity, .devin, .grok, .zai, .commandCode,
+             .tokenHarbor: .weekly
         }
     }
 }

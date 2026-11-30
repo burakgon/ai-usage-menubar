@@ -512,6 +512,23 @@ final class VisualSnapshotTests: XCTestCase {
                     QuotaWindow(kind: .weekly, usedPercent: 21, resetsAt: nil)
                 ],
                 fetchedAt: now
+            ),
+            .commandCode: ProviderSnapshot(
+                provider: .commandCode,
+                planName: "Pro",
+                windows: [
+                    QuotaWindow(kind: .session, usedPercent: 40, resetsAt: nil),
+                    QuotaWindow(kind: .weekly, usedPercent: 18, resetsAt: nil)
+                ],
+                fetchedAt: now
+            ),
+            .tokenHarbor: ProviderSnapshot(
+                provider: .tokenHarbor,
+                planName: "Agent Pass",
+                windows: [
+                    QuotaWindow(kind: .weekly, usedPercent: 64, resetsAt: nil)
+                ],
+                fetchedAt: now
             )
         ]
         let providers = ProviderID.allCases.compactMap { provider in

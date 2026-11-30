@@ -22,6 +22,8 @@ body:
         - Grok
         - Kiro
         - Z.ai
+        - Command Code
+        - Token Harbor
         - More than one provider
         - App UI or menu bar
     validations:

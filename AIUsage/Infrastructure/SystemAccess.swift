@@ -28,8 +28,10 @@ final class LoginShellEnvironment: @unchecked Sendable {
     private static let supportedNames = [
         "CLAUDE_CONFIG_DIR",
         "CODEX_HOME",
+        "COMMAND_CODE_API_KEY",
         "KIRO_API_KEY",
         "PATH",
+        "TOKENHARBOR_API_KEY",
         "ZAI_API_KEY"
     ]
     private static let beginMarker = "__AIUSAGE_ENV_BEGIN__"
@@ -150,6 +152,8 @@ struct SystemProviderAvailabilityChecker: ProviderAvailabilityChecking {
         switch provider {
         case .zai:
             ZAIAuthStore().loadCredential() != nil
+        case .tokenHarbor:
+            TokenHarborAuthStore().loadCredential() != nil
         default:
             false
         }

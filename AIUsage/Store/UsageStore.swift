@@ -62,7 +62,9 @@ final class UsageStore {
             DevinProvider(),
             GrokProvider(),
             KiroProvider(),
-            ZAIProvider()
+            ZAIProvider(),
+            CommandCodeProvider(),
+            TokenHarborProvider()
         ],
         availabilityChecker: any ProviderAvailabilityChecking =
             SystemProviderAvailabilityChecker(),

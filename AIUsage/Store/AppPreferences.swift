@@ -113,6 +113,12 @@ final class AppPreferences {
             if defaults.object(forKey: Key.kiroProviderAdded) == nil {
                 initialTrackedProviders.insert(.kiro)
             }
+            if defaults.object(forKey: Key.commandCodeProviderAdded) == nil {
+                initialTrackedProviders.insert(.commandCode)
+            }
+            if defaults.object(forKey: Key.tokenHarborProviderAdded) == nil {
+                initialTrackedProviders.insert(.tokenHarbor)
+            }
         }
         trackedProviderIDs = initialTrackedProviders
         // Property observers do not run in an initializer.
@@ -123,6 +129,8 @@ final class AppPreferences {
         defaults.set(true, forKey: Key.seededProvidersRestored)
         defaults.set(true, forKey: Key.zaiProviderAdded)
         defaults.set(true, forKey: Key.kiroProviderAdded)
+        defaults.set(true, forKey: Key.commandCodeProviderAdded)
+        defaults.set(true, forKey: Key.tokenHarborProviderAdded)
 
         let storedVisibleProviders = Self.decode(
             [ProviderID].self,
@@ -537,6 +545,8 @@ final class AppPreferences {
             "openUsageProvidersAdded.v1"
         static let zaiProviderAdded = "zaiProviderAdded.v1"
         static let kiroProviderAdded = "kiroProviderAdded.v1"
+        static let commandCodeProviderAdded = "commandCodeProviderAdded.v1"
+        static let tokenHarborProviderAdded = "tokenHarborProviderAdded.v1"
         static let seededProvidersRestored = "seededProvidersRestored.v1"
         static let menuBarSelection = "menuBarSelection"
         static let menuBarWindow = "menuBarWindow"

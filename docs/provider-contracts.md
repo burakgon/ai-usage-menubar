@@ -164,6 +164,8 @@ causes at most one refresh and one retry.
 | Grok | `~/.grok/auth.json` | Grok CLI billing and settings APIs | Weekly |
 | Kiro | `~/.aws/sso/cache/kiro-auth-token.json` (or `-cli.json`), then `KIRO_API_KEY` | `q.<region>.amazonaws.com/getUsageLimits` | Credits, Free Trial |
 | Z.ai | `ZAI_API_KEY`, Claude Code `settings.json` pointed at Z.ai, then OpenCode `auth.json` | `GET /api/monitor/usage/quota/limit` on `api.z.ai` or `open.bigmodel.cn` | Session, Weekly, Web Searches |
+| Command Code | `COMMAND_CODE_API_KEY`, then `~/.commandcode/auth.json` | `api.commandcode.ai` `/alpha/whoami` and `/alpha/billing/credits`, the CLI's `/usage` endpoints | Session (five-hour), Weekly |
+| Token Harbor | `TOKENHARBOR_API_KEY`, `~/.tokenharbor/config.json`, then Claude Code `settings.json` pointed at Token Harbor | `GET https://tokenharbor.ai/api/cli/free-tier` (documented) | Weekly |
 
 Cursor, Antigravity, and Grok refresh expiring access tokens using the refresh
 credential already stored by the corresponding tool. Kiro does the same, but
@@ -300,6 +302,30 @@ the others only to `api.z.ai`. Z.ai is shown only while such a key exists.
 week Daily, and shorter than four weeks Weekly. `percentage` is the used share
 and `nextResetTime` is epoch milliseconds. `TIME_LIMIT` is Web Searches,
 `currentValue` of `usage`. `data.level` is the plan.
+
+### Command Code
+
+The Command Code CLI saves a long-lived API key as `apiKey` in
+`~/.commandcode/auth.json` after `cmd login`; `COMMAND_CODE_API_KEY` overrides
+it, as it does for the CLI. Usage follows the CLI's `/usage`:
+`GET https://api.commandcode.ai/alpha/whoami?limits=1` names the organization,
+then `GET https://api.commandcode.ai/alpha/billing/credits` (with `orgId` for an
+organization) returns `windowLimits.fiveHour` and `windowLimits.weekly`, each
+`used` of `cap` resetting at `resetAt`. They become Session and Weekly; a plan
+without caps shows no windows. `credits.planId` is the plan. A `401` or `403`
+asks for `cmd login` again.
+
+### Token Harbor
+
+Token Harbor has no app to detect: it counts as installed while a key exists.
+AI Usage reuses `TOKENHARBOR_API_KEY`, the `key` that `tokenharbor connect`
+saved in `~/.tokenharbor/config.json`, or the `ANTHROPIC_AUTH_TOKEN` of a Claude
+Code `settings.json` whose `ANTHROPIC_BASE_URL` points at `tokenharbor.ai`. The
+key is sent only to the documented allowance endpoint
+`GET https://tokenharbor.ai/api/cli/free-tier`. On a Pass the Weekly window is
+`plan_used_pct`, otherwise the free models' `used_pct`, from
+`period_started_at` to `reset_at`. A `403` with `email_verification_required`
+asks to verify the account's email.
 
 OpenCode is intentionally not included: its current limits require scanning
 local usage databases and are machine-local estimates, which conflicts with
