@@ -76,6 +76,9 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .grok: ["grok"]
         case .kiro: ["kiro", "kiro-cli"]
         case .zai: []
+        // The `command-code` package installs `cmd`, `commandcode`, and
+        // `command-code` together. `cmd` alone is too generic a name to
+        // count as Command Code, and the other two always come with it.
         case .commandCode: ["commandcode", "command-code"]
         case .tokenHarbor: []
         }
