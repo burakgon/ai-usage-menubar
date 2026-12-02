@@ -659,6 +659,30 @@ final class AppPreferencesTests: XCTestCase {
     }
 
     @MainActor
+    func testMovingByOffsetSkipsHiddenProviders() {
+        let preferences = AppPreferences(defaults: defaults)
+        let visible: [ProviderID] = [.claude, .cursor]
+
+        preferences.moveProvider(.claude, by: 1, within: visible)
+        XCTAssertEqual(
+            preferences.providerOrder.filter(visible.contains),
+            [.cursor, .claude]
+        )
+        let orderAfterFirstMove = preferences.providerOrder
+
+        // At the end of the visible list, moving down does not step past
+        // trailing hidden providers.
+        preferences.moveProvider(.claude, by: 1, within: visible)
+        XCTAssertEqual(preferences.providerOrder, orderAfterFirstMove)
+
+        preferences.moveProvider(.claude, by: -1, within: visible)
+        XCTAssertEqual(
+            preferences.providerOrder.filter(visible.contains),
+            [.claude, .cursor]
+        )
+    }
+
+    @MainActor
     func testDraggedRowPassesARowOnlyAfterItsMiddle() {
         // A short row above a tall one, as when one provider's metric
         // choices wrap onto a second line.
@@ -711,6 +735,41 @@ final class AppPreferencesTests: XCTestCase {
                 ProviderRowDrag.target(of: .claude, at: pointer, order: order, frames: frames)
             )
         }
+    }
+
+    @MainActor
+    func testDraggedRowIgnoresStaleFramesOfHiddenProviders() {
+        let frames: [ProviderID: CGRect] = [
+            .claude: CGRect(x: 0, y: 0, width: 500, height: 45),
+            .codex: CGRect(x: 0, y: 45, width: 500, height: 45),
+            .cursor: CGRect(x: 0, y: 90, width: 500, height: 45),
+            .antigravity: CGRect(x: 0, y: 135, width: 500, height: 45),
+            .copilot: CGRect(x: 0, y: 45, width: 500, height: 45)
+        ]
+
+        XCTAssertEqual(
+            ProviderRowDrag.target(
+                of: .claude,
+                at: 75,
+                order: [.claude, .copilot],
+                frames: frames
+            ),
+            .copilot
+        )
+
+        // After swapping, visible frames update while hidden rows retain stale
+        // coordinates; dragging at the same pointer position must not flip back.
+        var afterSwap = frames
+        afterSwap[.copilot] = CGRect(x: 0, y: 0, width: 500, height: 45)
+        afterSwap[.claude] = CGRect(x: 0, y: 45, width: 500, height: 45)
+        XCTAssertNil(
+            ProviderRowDrag.target(
+                of: .claude,
+                at: 75,
+                order: [.copilot, .claude],
+                frames: afterSwap
+            )
+        )
     }
 
     @MainActor

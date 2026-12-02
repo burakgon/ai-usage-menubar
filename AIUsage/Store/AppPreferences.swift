@@ -243,11 +243,21 @@ final class AppPreferences {
     }
 
     /// Moves `provider` up (negative) or down (positive) by `offset` places,
-    /// stopping at either end of the list.
-    func moveProvider(_ provider: ProviderID, by offset: Int) {
-        guard let index = providerOrder.firstIndex(of: provider) else { return }
-        let destination = min(max(index + offset, 0), providerOrder.count - 1)
-        moveProvider(provider, to: providerOrder[destination])
+    /// stopping at either end of the list. When `visible` is given, steps
+    /// across only those providers in their current order so hidden entries in
+    /// between don't absorb the move.
+    func moveProvider(
+        _ provider: ProviderID,
+        by offset: Int,
+        within visible: [ProviderID]? = nil
+    ) {
+        let list = visible.map { subset in
+            let included = Set(subset)
+            return providerOrder.filter { included.contains($0) }
+        } ?? providerOrder
+        guard let index = list.firstIndex(of: provider) else { return }
+        let destination = min(max(index + offset, 0), list.count - 1)
+        moveProvider(provider, to: list[destination])
     }
 
     /// Drops duplicates, then appends providers the stored order does not
