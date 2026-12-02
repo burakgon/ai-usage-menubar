@@ -5,6 +5,9 @@ struct ProviderSectionView: View {
     let state: ProviderState
     let displayMode: UsageDisplayMode
 
+    @Environment(\.accessibilityReduceTransparency)
+    private var reduceTransparency
+
     init(
         state: ProviderState,
         displayMode: UsageDisplayMode = .used
@@ -82,7 +85,17 @@ struct ProviderSectionView: View {
                     .lineLimit(1)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .glassEffect(.clear, in: .capsule)
+                    // Reduce Transparency draws clear glass as a dark pill
+                    // under black text in light mode, so use a fill there.
+                    .background(
+                        reduceTransparency ? AnyShapeStyle(.fill.tertiary)
+                            : AnyShapeStyle(.clear),
+                        in: .capsule
+                    )
+                    .glassEffect(
+                        reduceTransparency ? .identity : .clear,
+                        in: .capsule
+                    )
                     .accessibilityLabel("Plan \(plan)")
             }
         }
