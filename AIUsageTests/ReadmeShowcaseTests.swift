@@ -40,6 +40,7 @@ private final class ShowcaseStudio {
     private let only: Set<String>?
     private let registry = ShowcaseAnchorRegistry()
     private var log: [String] = []
+    private var renderScreen: NSScreen?
 
     init(directory: URL, only: Set<String>?) {
         self.directory = directory
@@ -50,26 +51,45 @@ private final class ShowcaseStudio {
         let now = Date()
         let store = await ShowcaseData.store(now: now, detailed: true)
         let heroStore = await ShowcaseData.store(now: now, detailed: false)
+        // Written on failure too: XCTest can report a thrown error as a
+        // CancellationError, so the script shows the real reason from here.
         defer {
             store.stop()
             heroStore.stop()
+            try? log.joined(separator: "\n").write(
+                to: directory.appendingPathComponent("showcase.log"),
+                atomically: true,
+                encoding: .utf8
+            )
         }
 
-        try renderDownloadButton()
-        try await bringToFront()
-        for look in ShowcaseLook.allCases {
-            try await renderHero(look: look, store: heroStore)
-            try await renderProviders(look: look, store: store)
-            try await renderMenuBarStyles(look: look, store: store)
-            try await renderSettings(look: look, store: store)
+        do {
+            // Scenes are captured at the screen's scale; the README images
+            // are 2x.
+            guard let screen = NSScreen.screens.first(
+                where: { $0.backingScaleFactor >= 2 }
+            ) else {
+                throw ShowcaseError.lowResolution
+            }
+            renderScreen = screen
+            // Reduce Transparency draws Liquid Glass nearly opaque, unlike
+            // what most people see.
+            guard !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency else {
+                throw ShowcaseError.reducedTransparency
+            }
+            try renderDownloadButton()
+            try await bringToFront()
+            for look in ShowcaseLook.allCases {
+                try await renderHero(look: look, store: heroStore)
+                try await renderProviders(look: look, store: store)
+                try await renderMenuBarStyles(look: look, store: store)
+                try await renderSettings(look: look, store: store)
+            }
+            try await renderSocialPreview(store: heroStore)
+        } catch {
+            log.append("Failed: \(error.localizedDescription)")
+            throw error
         }
-        try await renderSocialPreview(store: heroStore)
-
-        try log.joined(separator: "\n").write(
-            to: directory.appendingPathComponent("showcase.log"),
-            atomically: true,
-            encoding: .utf8
-        )
     }
 
     // MARK: Scenes
@@ -261,7 +281,8 @@ private final class ShowcaseStudio {
     /// Usage the active app, and controls and Liquid Glass only draw their
     /// active appearance there. A test host can't take activation from the
     /// frontmost app through public API, so ask the window server directly,
-    /// as window switchers do. If that fails, scenes render inactive.
+    /// as window switchers do. If that fails, capture stops rather than saving
+    /// inactive scenes.
     private func bringToFront() async throws {
         let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)
         typealias ProcessForPID = @convention(c) (
@@ -342,6 +363,7 @@ private final class ShowcaseStudio {
                     rawValue: NSWindow.Level.statusBar.rawValue + 1
                 )
                 popoverWindow.makeKey()
+                popoverWindow.makeFirstResponder(nil)
                 Self.hideScrollBars(in: popoverWindow.contentView)
             }
             popover = shown
@@ -349,6 +371,7 @@ private final class ShowcaseStudio {
 
         try await settle(1.2)
         if let popoverWindow = popover?.contentViewController?.view.window {
+            popoverWindow.makeFirstResponder(nil)
             Self.hideScrollBars(in: popoverWindow.contentView)
         }
         try await settle(1.4)
@@ -381,7 +404,7 @@ private final class ShowcaseStudio {
         look: ShowcaseLook,
         root: some View
     ) -> NSWindow {
-        let visible = NSScreen.main?.visibleFrame
+        let visible = (renderScreen ?? NSScreen.main)?.visibleFrame
             ?? CGRect(x: 0, y: 0, width: 1_440, height: 900)
         let frame = CGRect(
             x: (visible.midX - size.width / 2).rounded(),
@@ -416,6 +439,14 @@ private final class ShowcaseStudio {
         frame: CGRect,
         windows: [NSWindow]
     ) async throws {
+        // An inactive app draws grey controls and flat glass, which would
+        // replace the README images with ones that don't match the app.
+        guard NSApp.isActive else {
+            throw ShowcaseError.inactive(name)
+        }
+        guard windows.allSatisfy({ $0.backingScaleFactor >= 2 }) else {
+            throw ShowcaseError.lowResolution
+        }
         let screenHeight = NSScreen.screens.first?.frame.height ?? frame.maxY
         let top = screenHeight - frame.maxY
         let rect = "\(Int(frame.minX)),\(Int(top)),\(Int(frame.width)),\(Int(frame.height))"
@@ -431,6 +462,9 @@ private final class ShowcaseStudio {
                 throw ShowcaseError.captureTimedOut(name)
             }
             try await Task.sleep(for: .milliseconds(100))
+        }
+        guard NSApp.isActive else {
+            throw ShowcaseError.inactive(name)
         }
     }
 
@@ -485,10 +519,35 @@ private final class ShowcaseStudio {
     }
 }
 
-private enum ShowcaseError: Error {
+private enum ShowcaseError: LocalizedError {
     case missingAnchor(String)
     case captureTimedOut(String)
     case renderFailed(String)
+    case inactive(String)
+    case lowResolution
+    case reducedTransparency
+
+    var errorDescription: String? {
+        switch self {
+        case let .missingAnchor(scene):
+            "\(scene): the menu bar anchor is missing."
+        case let .captureTimedOut(scene):
+            "\(scene): the window capture timed out."
+        case let .renderFailed(scene):
+            "\(scene): rendering failed."
+        case let .inactive(scene):
+            "\(scene): another app took focus, so the scene would render " +
+                "inactive. Leave the Mac alone and run the script again."
+        case .lowResolution:
+            "No Retina display is available, so the images would be half " +
+                "size. Connect or switch a display to a 2x scaled resolution " +
+                "and run the script again."
+        case .reducedTransparency:
+            "Reduce Transparency is on, so Liquid Glass would render nearly " +
+                "opaque. Turn it off in System Settings > Accessibility > " +
+                "Display and run the script again."
+        }
+    }
 }
 
 // MARK: - Looks
