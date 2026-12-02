@@ -136,38 +136,32 @@ final class VisualSnapshotTests: XCTestCase {
         XCTAssertGreaterThan(size.height, 250)
     }
 
-    func testSettingsShowsEveryProviderInLightAndDark() async {
+    func testSettingsFitsBelowTheMenuBarWithEveryToolInstalled() async {
         let store = await makeFullyPopulatedStore()
-        let suiteName = "VisualSnapshotTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        let preferences = AppPreferences(defaults: defaults)
-        preferences.configureDefaultMenuBarProviders(
-            availableItemsByProvider: store.availableMenuBarItemsByProvider
-        )
 
         for colorScheme in [ColorScheme.light, .dark] {
-            let view = SettingsView(
-                store: store,
-                preferences: preferences,
-                launchAtLogin: LaunchAtLoginController(
-                    service: SnapshotLoginService()
-                ),
-                updateController: UpdateController(startingUpdater: false)
-            )
-            .environment(\.colorScheme, colorScheme)
-
-            let width = MenuBarPanelRoute.settings.width
-            let size = measuredSize(of: view, width: width)
-            XCTAssertEqual(size.width, width, accuracy: 0.5)
-            // Nine providers. The panel still has to open in full below the
-            // menu bar of a 1440x900 display; another provider should make
-            // room by leaving tools that aren't installed out of this list.
-            XCTAssertLessThan(size.height, 800)
-            XCTAssertGreaterThan(size.height, 620)
+            let height = settingsHeight(store: store, colorScheme: colorScheme)
+            // The panel has to open in full below the menu bar of a 1440x900
+            // display, so with every tool installed the provider list scrolls.
+            XCTAssertLessThan(height, 800)
+            XCTAssertGreaterThan(height, 620)
         }
+    }
 
-        defaults.removePersistentDomain(forName: suiteName)
+    func testSettingsListsOnlyInstalledToolsAndShrinksToFit() async {
+        let two = await makeFullyPopulatedStore(installed: [.claude, .codex])
+        let three = await makeFullyPopulatedStore(
+            installed: [.claude, .codex, .cursor]
+        )
+        let all = await makeFullyPopulatedStore()
+
+        let twoHeight = settingsHeight(store: two)
+        let threeHeight = settingsHeight(store: three)
+
+        // Each installed tool adds one row; missing tools add nothing, and a
+        // short list doesn't reserve the scroll area's full height.
+        XCTAssertGreaterThan(threeHeight - twoHeight, 30)
+        XCTAssertLessThan(twoHeight, settingsHeight(store: all) - 200)
     }
 
     func testSettingsMetricChoicesWrapInsteadOfTruncating() {
@@ -397,7 +391,9 @@ final class VisualSnapshotTests: XCTestCase {
         return store
     }
 
-    private func makeFullyPopulatedStore() async -> UsageStore {
+    private func makeFullyPopulatedStore(
+        installed: Set<ProviderID> = Set(ProviderID.allCases)
+    ) async -> UsageStore {
         let now = Date()
         let snapshots: [ProviderID: ProviderSnapshot] = [
             .claude: ProviderSnapshot(
@@ -539,11 +535,38 @@ final class VisualSnapshotTests: XCTestCase {
         let store = UsageStore(
             providers: providers,
             availabilityChecker: FixedProviderAvailabilityChecker(
-                installed: Set(ProviderID.allCases)
+                installed: installed
             )
         )
         await store.refresh()
         return store
+    }
+
+    private func settingsHeight(
+        store: UsageStore,
+        colorScheme: ColorScheme = .light
+    ) -> CGFloat {
+        let suiteName = "VisualSnapshotTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let preferences = AppPreferences(defaults: defaults)
+        preferences.configureDefaultMenuBarProviders(
+            availableItemsByProvider: store.availableMenuBarItemsByProvider
+        )
+        let view = SettingsView(
+            store: store,
+            preferences: preferences,
+            launchAtLogin: LaunchAtLoginController(
+                service: SnapshotLoginService()
+            ),
+            updateController: UpdateController(startingUpdater: false)
+        )
+        .environment(\.colorScheme, colorScheme)
+
+        let width = MenuBarPanelRoute.settings.width
+        let size = measuredSize(of: view, width: width)
+        XCTAssertEqual(size.width, width, accuracy: 0.5)
+        return size.height
     }
 
     private func measuredSize<Content: View>(
