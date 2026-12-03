@@ -11,6 +11,7 @@ struct DashboardView: View {
     var checkForUpdates: @MainActor () -> Void = {}
     var openSettings: @MainActor () -> Void = {}
     var providerOrder: [ProviderID] = ProviderID.allCases
+    var maxHeight: CGFloat?
 
     var body: some View {
         // Keep the container on the footer only. One spanning the scroll view
@@ -27,6 +28,10 @@ struct DashboardView: View {
             }
         }
         .frame(width: 392)
+        // Size to the provider list and scroll only once it would outgrow
+        // the space the screen leaves for the panel.
+        .frame(maxHeight: maxHeight)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             store.setRefreshInterval(refreshInterval)
             store.start()
@@ -168,7 +173,6 @@ struct DashboardContentView: View {
             ScrollView {
                 providerRowsContent
             }
-            .frame(maxHeight: 390)
             .scrollIndicators(.hidden)
         } else {
             providerRowsContent
