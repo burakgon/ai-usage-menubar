@@ -136,6 +136,38 @@ final class VisualSnapshotTests: XCTestCase {
         XCTAssertGreaterThan(size.height, 250)
     }
 
+    func testDashboardGrowsWithProvidersUpToItsMaximumHeight() async {
+        let store = await makeFullyPopulatedStore()
+        func dashboard(maxHeight: CGFloat?) -> some View {
+            DashboardView(
+                store: store,
+                launchAtLogin: LaunchAtLoginController(service: SnapshotLoginService()),
+                usageDisplayMode: .constant(.used),
+                refreshInterval: .constant(.fiveMinutes),
+                availableUpdateVersion: nil,
+                isCheckingForUpdates: false,
+                maxHeight: maxHeight
+            )
+        }
+
+        let fullHeight = measuredSize(
+            of: dashboard(maxHeight: nil),
+            width: panelWidth
+        ).height
+        let roomyHeight = measuredSize(
+            of: dashboard(maxHeight: fullHeight + 200),
+            width: panelWidth
+        ).height
+        let cappedHeight = measuredSize(
+            of: dashboard(maxHeight: 400),
+            width: panelWidth
+        ).height
+
+        XCTAssertGreaterThan(fullHeight, 400)
+        XCTAssertEqual(roomyHeight, fullHeight, accuracy: 0.5)
+        XCTAssertEqual(cappedHeight, 400, accuracy: 0.5)
+    }
+
     func testSettingsFitsBelowTheMenuBarWithEveryToolInstalled() async {
         let store = await makeFullyPopulatedStore()
 
