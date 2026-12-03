@@ -291,6 +291,9 @@ enum MenuBarPanelRoute: Equatable {
 
 @MainActor
 final class MenuBarController: NSObject, NSPopoverDelegate {
+    // Room for the popover's arrow and a gap above the bottom of the screen.
+    private static let panelScreenMargin: CGFloat = 40
+
     private let store: UsageStore
     private let preferences: AppPreferences
     private let launchAtLogin: LaunchAtLoginController
@@ -416,6 +419,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                     launchAtLogin: launchAtLogin,
                     preferences: preferences,
                     updateController: updateController,
+                    maxHeight: panelMaxHeight,
                     openSettings: { [weak self] in
                         self?.showSettings()
                     }
@@ -452,6 +456,12 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         popover.contentViewController = hostingController
         popover.contentSize = contentSize
         panelRoute = route
+    }
+
+    private var panelMaxHeight: CGFloat? {
+        let screen = statusItem?.button?.window?.screen ?? NSScreen.main
+        guard let screen else { return nil }
+        return screen.visibleFrame.height - Self.panelScreenMargin
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -544,6 +554,7 @@ private struct DashboardRootView: View {
     let launchAtLogin: LaunchAtLoginController
     @Bindable var preferences: AppPreferences
     @Bindable var updateController: UpdateController
+    let maxHeight: CGFloat?
     let openSettings: @MainActor () -> Void
 
     var body: some View {
@@ -556,7 +567,8 @@ private struct DashboardRootView: View {
             isCheckingForUpdates: updateController.isChecking,
             checkForUpdates: updateController.checkForUpdates,
             openSettings: openSettings,
-            providerOrder: preferences.providerOrder
+            providerOrder: preferences.providerOrder,
+            maxHeight: maxHeight
         )
     }
 }
