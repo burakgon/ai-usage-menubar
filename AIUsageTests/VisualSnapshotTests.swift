@@ -45,6 +45,23 @@ final class VisualSnapshotTests: XCTestCase {
         }
     }
 
+    func testPanelSurfaceStaysFaintInLightAndDark() {
+        var light = EnvironmentValues()
+        light.colorScheme = .light
+        var dark = EnvironmentValues()
+        dark.colorScheme = .dark
+
+        for color in [UsagePalette.surfaceFill, UsagePalette.surfaceStroke] {
+            let lightValue = color.resolve(in: light)
+            let darkValue = color.resolve(in: dark)
+
+            XCTAssertNotEqual(lightValue, darkValue)
+            // Cards sit on the panel's glass, so they only tint it.
+            XCTAssertLessThan(lightValue.opacity, 0.6)
+            XCTAssertLessThan(darkValue.opacity, 0.2)
+        }
+    }
+
     func testRefreshFeedbackStaysInsideTheFooterButton() {
         let idleSize = measuredSize(
             of: RefreshButtonLabel(isRefreshing: false),

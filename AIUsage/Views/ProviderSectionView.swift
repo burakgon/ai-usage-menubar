@@ -61,7 +61,7 @@ struct ProviderSectionView: View {
                     .padding(.bottom, 12)
             }
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .panelSurface(in: .rect(cornerRadius: 18))
     }
 
     private var providerHeader: some View {
@@ -82,7 +82,7 @@ struct ProviderSectionView: View {
                     .lineLimit(1)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .glassEffect(.clear, in: .capsule)
+                    .panelSurface(in: .capsule)
                     .accessibilityLabel("Plan \(plan)")
             }
         }

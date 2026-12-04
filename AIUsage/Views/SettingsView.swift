@@ -60,7 +60,7 @@ struct SettingsView: View {
             providerRows
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .panelSurface(in: .rect(cornerRadius: 14))
         }
     }
 

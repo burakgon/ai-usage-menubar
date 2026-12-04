@@ -14,18 +14,13 @@ struct DashboardView: View {
     var maxHeight: CGFloat?
 
     var body: some View {
-        // Keep the container on the footer only. One spanning the scroll view
-        // lets the provider cards' glass escape the scroll clip and draw over
-        // the header and footer.
         DashboardContentView(
             store: store,
             usageDisplayMode: $usageDisplayMode,
             providerOrder: providerOrder
         )
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            GlassEffectContainer(spacing: 10) {
-                footer
-            }
+            footer
         }
         .frame(width: 392)
         // Size to the provider list and scroll only once it would outgrow
@@ -97,13 +92,14 @@ struct DashboardView: View {
                 .accessibilityHint("Shows settings in the menu bar panel")
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular, in: .capsule)
+            .panelSurface(in: .capsule)
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        // Provider cards scroll beneath the footer, so it keeps a blur.
+        .panelSurface(.regularMaterial, in: .rect(cornerRadius: 16))
         .padding(.horizontal, 10)
         .padding(.top, 4)
         .padding(.bottom, 7)
