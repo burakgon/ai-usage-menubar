@@ -45,6 +45,23 @@ final class VisualSnapshotTests: XCTestCase {
         }
     }
 
+    func testPanelSurfaceStaysFaintInLightAndDark() {
+        var light = EnvironmentValues()
+        light.colorScheme = .light
+        var dark = EnvironmentValues()
+        dark.colorScheme = .dark
+
+        for color in [UsagePalette.surfaceFill, UsagePalette.surfaceStroke] {
+            let lightValue = color.resolve(in: light)
+            let darkValue = color.resolve(in: dark)
+
+            XCTAssertNotEqual(lightValue, darkValue)
+            // Cards sit on the panel's glass, so they only tint it.
+            XCTAssertLessThan(lightValue.opacity, 0.6)
+            XCTAssertLessThan(darkValue.opacity, 0.2)
+        }
+    }
+
     func testRefreshFeedbackStaysInsideTheFooterButton() {
         let idleSize = measuredSize(
             of: RefreshButtonLabel(isRefreshing: false),
@@ -134,6 +151,38 @@ final class VisualSnapshotTests: XCTestCase {
         XCTAssertEqual(size.width, panelWidth, accuracy: 0.5)
         XCTAssertLessThan(size.height, 500)
         XCTAssertGreaterThan(size.height, 250)
+    }
+
+    func testDashboardGrowsWithProvidersUpToItsMaximumHeight() async {
+        let store = await makeFullyPopulatedStore()
+        func dashboard(maxHeight: CGFloat?) -> some View {
+            DashboardView(
+                store: store,
+                launchAtLogin: LaunchAtLoginController(service: SnapshotLoginService()),
+                usageDisplayMode: .constant(.used),
+                refreshInterval: .constant(.fiveMinutes),
+                availableUpdateVersion: nil,
+                isCheckingForUpdates: false,
+                maxHeight: maxHeight
+            )
+        }
+
+        let fullHeight = measuredSize(
+            of: dashboard(maxHeight: nil),
+            width: panelWidth
+        ).height
+        let roomyHeight = measuredSize(
+            of: dashboard(maxHeight: fullHeight + 200),
+            width: panelWidth
+        ).height
+        let cappedHeight = measuredSize(
+            of: dashboard(maxHeight: 400),
+            width: panelWidth
+        ).height
+
+        XCTAssertGreaterThan(fullHeight, 400)
+        XCTAssertEqual(roomyHeight, fullHeight, accuracy: 0.5)
+        XCTAssertEqual(cappedHeight, 400, accuracy: 0.5)
     }
 
     func testSettingsShowsEveryProviderInLightAndDark() async {
