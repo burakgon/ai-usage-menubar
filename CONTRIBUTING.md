@@ -8,7 +8,10 @@ Thanks for helping make AI Usage better.
   supported coding agents.
 - Prefer native macOS APIs and semantic system colors.
 - Avoid telemetry, background log scanning, local servers, and persistent
-  usage history.
+  usage history. The opt-in shared file holds only the latest reading.
+- Treat the shared file in `docs/sharing.md` as a public contract: add fields
+  freely, but removing a field or changing its meaning needs a new schema
+  number.
 - Never include credentials, tokens, or real authentication fixtures.
 
 For a larger change, open an issue first so the scope can be agreed before

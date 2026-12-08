@@ -6,6 +6,7 @@ final class AppServices {
     let store: UsageStore
     let launchAtLogin: LaunchAtLoginController
     let updateController: UpdateController
+    let sharing: UsageSharingController
 
     init(startingUpdater: Bool = true, defaults: UserDefaults = .standard) {
         let preferences = AppPreferences(defaults: defaults)
@@ -14,6 +15,7 @@ final class AppServices {
             refreshInterval: preferences.refreshInterval,
             trackedProviderIDs: preferences.trackedProviderIDs
         )
+        sharing = UsageSharingController(store: store, preferences: preferences)
         launchAtLogin = LaunchAtLoginController()
         updateController = UpdateController(startingUpdater: startingUpdater)
     }

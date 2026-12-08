@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Bindable var preferences: AppPreferences
     @Bindable var launchAtLogin: LaunchAtLoginController
     @Bindable var updateController: UpdateController
+    var sharing: UsageSharingController?
     var showDashboard: @MainActor () -> Void = {}
 
     @State private var rowFrames: [ProviderID: CGRect] = [:]
@@ -199,33 +200,39 @@ struct SettingsView: View {
                 horizontalSpacing: 18,
                 verticalSpacing: 11
             ) {
+                // Numbers and Refresh share a row so the panel still opens in
+                // full below the menu bar of a 1440x900 display.
                 GridRow {
                     Text("Numbers")
                         .foregroundStyle(.secondary)
 
-                    Picker("Numbers", selection: $preferences.usageDisplayMode) {
-                        ForEach(UsageDisplayMode.allCases) { mode in
-                            Text(mode.title)
-                                .tag(mode)
+                    HStack(spacing: 10) {
+                        Picker("Numbers", selection: $preferences.usageDisplayMode) {
+                            ForEach(UsageDisplayMode.allCases) { mode in
+                                Text(mode.title)
+                                    .tag(mode)
+                            }
                         }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 130)
-                }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 130)
 
-                GridRow {
-                    Text("Refresh")
-                        .foregroundStyle(.secondary)
+                        // Grid measures cells against a narrower width than
+                        // they get, which would squeeze this label away.
+                        Text("Refresh")
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                            .padding(.leading, 18)
 
-                    Picker("Refresh", selection: $preferences.refreshInterval) {
-                        ForEach(RefreshIntervalOption.allCases) { option in
-                            Text(option.title)
-                                .tag(option)
+                        Picker("Refresh", selection: $preferences.refreshInterval) {
+                            ForEach(RefreshIntervalOption.allCases) { option in
+                                Text(option.title)
+                                    .tag(option)
+                            }
                         }
+                        .labelsHidden()
+                        .frame(width: 180, alignment: .leading)
                     }
-                    .labelsHidden()
-                    .frame(width: 180, alignment: .leading)
                 }
 
                 GridRow(alignment: .top) {
@@ -254,8 +261,63 @@ struct SettingsView: View {
                         }
                     }
                 }
+
+                GridRow {
+                    Text("Sharing")
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 10) {
+                        Toggle(
+                            "Share with other apps",
+                            isOn: $preferences.isUsageSharingEnabled
+                        )
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .fixedSize()
+                        .help("Saves your limits to a file that terminals and widgets can read. It never holds a sign-in token.")
+
+                        sharingDetail
+                    }
+                }
             }
             .padding(.leading, 12)
+        }
+    }
+
+    /// Stays on the toggle's line: the panel has no height to spare.
+    @ViewBuilder
+    private var sharingDetail: some View {
+        if let failure = sharing?.failure {
+            Label(failure.summary, systemImage: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .lineLimit(1)
+                .help(failure.reason)
+        } else {
+            HStack(spacing: 10) {
+                if preferences.isUsageSharingEnabled, let sharing {
+                    Button("Show File") {
+                        Self.reveal(sharing.fileURL)
+                    }
+                    .buttonStyle(.link)
+                    .help(sharing.fileURL.path)
+                }
+
+                Link("Learn More", destination: AppLinks.sharingGuide)
+            }
+            .font(.caption)
+            .fixedSize()
+        }
+    }
+
+    private static func reveal(_ url: URL) {
+        if FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else {
+            let folder = url.deletingLastPathComponent()
+            if FileManager.default.fileExists(atPath: folder.path) {
+                NSWorkspace.shared.open(folder)
+            }
         }
     }
 
