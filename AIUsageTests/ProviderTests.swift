@@ -229,7 +229,10 @@ final class ProviderTests: XCTestCase {
             "Claude Code-credentials":
                 encodedJSON(ClaudeCredentialsDocument(claudeAiOauth: oauth))
         ])
+        // The first fetch reads the reset grants; their limit only falls back
+        // to the plain read, whose limit starts the cooldown.
         let http = MockHTTPClient([
+            httpResponse(429, headers: ["Retry-After": "120"]),
             httpResponse(429, headers: ["Retry-After": "120"])
         ])
         let date = FixedDateProvider(value: now)
@@ -261,8 +264,11 @@ final class ProviderTests: XCTestCase {
             }
         }
 
-        let requestCount = await http.capturedRequests().count
-        XCTAssertEqual(requestCount, 1)
+        let urls = await http.capturedRequests().map(\.url)
+        XCTAssertEqual(urls, [
+            ClaudeAuthStore.usageWithResetGrantsURL,
+            ClaudeAuthStore.usageURL
+        ])
     }
 
     func testCodexProactiveRefreshUsesExactSourceAndFormEncoding() async throws {

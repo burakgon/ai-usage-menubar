@@ -84,11 +84,13 @@ final class ResetsTests: XCTestCase {
             ClaudeAuthStore.usageWithResetGrantsURL.absoluteString: [httpResponse(429)],
             ClaudeAuthStore.usageURL.absoluteString: [
                 httpResponse(429),
+                httpResponse(429),
                 httpResponse(json: #"{"seven_day":{"utilization":10}}"#)
             ]
         ])
         let provider = makeClaudeProvider(http: http, date: date)
 
+        // The plain read is limited too, so the first fetch backs off.
         let first = await failure(of: provider)
         XCTAssertEqual(first?.retryAt, now.addingTimeInterval(300))
 
@@ -107,7 +109,46 @@ final class ResetsTests: XCTestCase {
         XCTAssertEqual(urls, [
             ClaudeAuthStore.usageWithResetGrantsURL,
             ClaudeAuthStore.usageURL,
+            ClaudeAuthStore.usageURL,
             ClaudeAuthStore.usageURL
+        ])
+    }
+
+    func testThrottledGrantsReadPostponesOnlyTheGrants() async throws {
+        let date = MutableDateProvider(now)
+        let http = RoutedHTTPClient([
+            ClaudeAuthStore.usageWithResetGrantsURL.absoluteString: [
+                httpResponse(429),
+                httpResponse(json: """
+                {"seven_day":{"utilization":42},
+                 "cedar_ember":{"eligible":true,"grants":[
+                   {"id":"g","resets_left":1,"ends_at":1800172800}]}}
+                """)
+            ],
+            ClaudeAuthStore.usageURL.absoluteString: [
+                httpResponse(json: #"{"seven_day":{"utilization":40}}"#),
+                httpResponse(json: #"{"seven_day":{"utilization":41}}"#)
+            ]
+        ])
+        let provider = makeClaudeProvider(http: http, date: date)
+
+        let first = try await provider.fetch()
+        date.advance(by: 900)
+        let second = try await provider.fetch()
+        date.advance(by: 2_700)
+        let third = try await provider.fetch()
+
+        XCTAssertEqual(first.windows.first?.usedPercent, 40)
+        XCTAssertNil(first.resets)
+        XCTAssertEqual(second.windows.first?.usedPercent, 41)
+        XCTAssertEqual(third.windows.first?.usedPercent, 42)
+        XCTAssertEqual(third.resets?.availableCount, 1)
+        let urls = await http.capturedRequests().map(\.url)
+        XCTAssertEqual(urls, [
+            ClaudeAuthStore.usageWithResetGrantsURL,
+            ClaudeAuthStore.usageURL,
+            ClaudeAuthStore.usageURL,
+            ClaudeAuthStore.usageWithResetGrantsURL
         ])
     }
 

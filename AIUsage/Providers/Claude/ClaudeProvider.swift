@@ -105,12 +105,12 @@ actor ClaudeProvider: UsageProvider {
             throw ProviderFailure(.authentication, "Claude token is missing. Run `claude` to log in.")
         }
 
-        let readsResetGrants = resetGrantsCheckedAt.map {
+        var readsResetGrants = resetGrantsCheckedAt.map {
             now.timeIntervalSince($0) >= Self.resetGrantsInterval
         } ?? true
-        var response = try await sendUsage(
+        var response = try await readUsage(
             accessToken: accessToken,
-            includingResetGrants: readsResetGrants
+            includingResetGrants: &readsResetGrants
         )
         if let blocked = Self.organizationBlockFailure(response) {
             throw blocked
@@ -130,9 +130,9 @@ actor ClaudeProvider: UsageProvider {
             guard let refreshedToken = nonEmpty(state.oauth.accessToken) else {
                 throw ProviderFailure(.authentication, "Claude session expired.")
             }
-            response = try await sendUsage(
+            response = try await readUsage(
                 accessToken: refreshedToken,
-                includingResetGrants: readsResetGrants
+                includingResetGrants: &readsResetGrants
             )
             if let blocked = Self.organizationBlockFailure(response) {
                 throw blocked
@@ -151,10 +151,6 @@ actor ClaudeProvider: UsageProvider {
 
         if response.statusCode == 429 {
             let failedAt = dateProvider.now()
-            if readsResetGrants {
-                // Retry the grants in an hour; the next read stays plain.
-                resetGrantsCheckedAt = failedAt
-            }
             // Anthropic budgets this endpoint per account and keeps its own
             // penalty, so repeated limits wait progressively longer.
             rateLimitStrikes += 1
@@ -278,6 +274,25 @@ actor ClaudeProvider: UsageProvider {
         if activeCredentialFingerprint == previousFingerprint {
             activeCredentialFingerprint = Self.fingerprint(state.oauth)
         }
+    }
+
+    /// Reads usage, with the reset grants when they are due. Anthropic limits
+    /// the grants read on its own, so a `429` there postpones only the grants
+    /// for an hour and the usage is read again without them.
+    private func readUsage(
+        accessToken: String,
+        includingResetGrants: inout Bool
+    ) async throws -> HTTPResponse {
+        let response = try await sendUsage(
+            accessToken: accessToken,
+            includingResetGrants: includingResetGrants
+        )
+        guard includingResetGrants, response.statusCode == 429 else {
+            return response
+        }
+        resetGrantsCheckedAt = dateProvider.now()
+        includingResetGrants = false
+        return try await sendUsage(accessToken: accessToken, includingResetGrants: false)
     }
 
     private func sendUsage(
