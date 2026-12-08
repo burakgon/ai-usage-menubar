@@ -6,6 +6,55 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.6.0</title>
+            <pubDate>Tue, 08 Dec 2026 16:18:39 +0300</pubDate>
+            <link>https://github.com/burakgon/ai-usage-menubar</link>
+            <sparkle:version>18</sparkle:version>
+            <sparkle:shortVersionString>0.6.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.6.0
+
+This release lets other apps on your Mac show your limits, adds Command Code
+and Token Harbor, and keeps Claude's usage on screen when Anthropic throttles
+part of it.
+
+- Add **Share with other apps** to Settings. When it's on, AI Usage saves the
+  limits it shows to a file that only your user can read, so shell prompts,
+  status bars, widgets and terminals can show them without touching your
+  sign-ins. The file holds no token, is rewritten after each refresh, and is
+  removed when you turn sharing off or quit. It's off until you turn it on,
+  and its format is documented in
+  [docs/sharing.md](https://github.com/burakgon/ai-usage-menubar/blob/main/docs/sharing.md).
+- Add a mod for [Herdr](https://herdr.dev) that shows your limits in its
+  sidebar, under Spaces and Agents: each tool's plan, and a line per limit
+  with when it resets. Click it for every limit. It follows the selected
+  space to the computer it runs on, a Mac with AI Usage or a Linux machine
+  with the [AI Usage Plasma widget](https://github.com/burakgon/ai-usage-kde-widget)
+  2.2, which shares the same file. It's in
+  [integrations/herdr](https://github.com/burakgon/ai-usage-menubar/tree/main/integrations/herdr).
+- Track Command Code and Token Harbor, using the login or key you already set
+  up for each: Command Code's five-hour and weekly limits from `cmd login` or
+  `COMMAND_CODE_API_KEY`, and Token Harbor's weekly allowance from
+  `tokenharbor connect`, Claude Code pointed at Token Harbor, or
+  `TOKENHARBOR_API_KEY`. Existing setups start tracking them once; tools you
+  turned off stay off.
+- Keep showing Claude's usage when Anthropic throttles only the hourly read of
+  its banked resets. AI Usage reads the usage again without them in the same
+  refresh and keeps the resets it had, and waits only when that read is
+  throttled too. Before, one throttled read could leave Claude marked as rate
+  limited, with no usage, for up to two hours.
+- Read Claude's usage at most every 15 minutes, to take less of the budget
+  Anthropic shares with Claude Code. Refreshes in between show the last
+  reading, and a new login is read at once.
+- List only the tools you have installed in Settings, and scroll the list when
+  they don't fit, so the panel stays on screen below the menu bar. The number
+  mode and the refresh interval share a row, to make room for sharing.
+
+Thanks to straki, esenmx, and MaheKarim for their contributions and reports.
+]]></description>
+            <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.6.0/AI-Usage.dmg" length="4667976" type="application/octet-stream" sparkle:edSignature="kBSQoQ1BEKIeExu/le3zUiXMJzahSLiDTLi4pUJqM2xT9JcYA0CR2ot1mrha/FCTfbv2m++8UHdcMDBFVkr9Aw=="/>
+        </item>
+        <item>
             <title>0.5.0</title>
             <pubDate>Mon, 23 Nov 2026 21:49:58 +0300</pubDate>
             <link>https://github.com/burakgon/ai-usage-menubar</link>
@@ -101,43 +150,9 @@ This release keeps the providers AI Usage starts tracking after an update.
 ]]></description>
             <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.3.1/AI-Usage.dmg" length="4235642" type="application/octet-stream" sparkle:edSignature="ifpuk/HnWIYay722jEzosfUGDrDarVwUB78ha+nYCuHYOSM6vNr8qJ4h7W6vAYTxcOGX9KQnbEXd98OmDb+8BA=="/>
         </item>
-        <item>
-            <title>0.3.0</title>
-            <pubDate>Thu, 05 Nov 2026 15:03:08 +0300</pubDate>
-            <link>https://github.com/burakgon/ai-usage-menubar</link>
-            <sparkle:version>13</sparkle:version>
-            <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.3.0
-
-This release brings every provider up to date and adds Z.ai.
-
-- Show banked Claude Code and Codex usage-limit resets, when each one expires,
-  and an orange warning in the day before the next one expires.
-- Add Z.ai GLM Coding Plan session, weekly, and web search limits, using the
-  key Claude Code or OpenCode is already set up with.
-- Restore Antigravity's Gemini limits and plan, add the Argon weekly quota, and
-  read a running Antigravity app or `agy` CLI when Google withholds an
-  account's quota instead of reporting it as signed out.
-- Show Claude Code's weekly usage in the menu bar on accounts without a session
-  window.
-- Use current plan names: Claude Max and Ultra, and Codex Pro 100, 200, and 500.
-- Show Claude Code extra usage in your billing currency and Cursor on-demand
-  spend, and hide Codex credits on accounts without them.
-- Show fully used Devin quotas, explain Grok team accounts, and treat GitHub's
-  rate limits as rate limits instead of expired sign-ins.
-- Wait progressively longer after repeated Claude rate limits.
-- Use the official Copilot, Devin, and Grok marks, and keep provider cards
-  inside the panel while scrolling.
-
-Thanks to cneren, rafalozan0, whale9820, ofelipeguimaraes, and eurekarex018 for
-their reports and contributions.
-]]></description>
-            <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.3.0/AI-Usage.dmg" length="4228324" type="application/octet-stream" sparkle:edSignature="onbwIJJHSp+KUCwtOYTPrPm1qhbBwk5GHov2ZhOIuazW1hQ9IUWt7qS9ah3dMOlOc8zv4FmxsxTlxqHvExgQCQ=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 7dyUyZRj7jcPLV+VGEyc88tvzCixn1iAxoXEWOX0HV4OVJlOW3VHSGdaUb1EjNipfBHJLWC8JIu9TXpSPG/2Ag==
-length: 8126
+edSignature: +4x3GT4b1kfh4Btgxh2a3OCWSSJmdv8Zk7zd7Idq3qjoW9aEfpEkTSKpjrCARyigKyWqwV0/qS93DDbdPgZoDQ==
+length: 9287
 -->
