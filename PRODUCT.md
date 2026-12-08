@@ -78,6 +78,11 @@ database, or background transcript scanning.
 - AI Usage creates no usage cache or history of its own. Provider credential
   rotations may be written back to the existing local credential store when
   required to keep the user's CLI session valid.
+- One opt-in exception: with Share with other apps on, the latest reading is
+  written to `~/Library/Application Support/AI Usage/Shared/usage.json`
+  (`0600`, no secrets) for other apps on the Mac, and removed when sharing is
+  turned off or the app quits. Its format is a public contract, documented in
+  `docs/sharing.md`.
 - macOS 26 or newer is required. The app is implemented natively with SwiftUI
   and AppKit and distributed as a universal `arm64`/`x86_64` application.
 - Low idle CPU use, small memory footprint, fast startup, stability, and a

@@ -353,3 +353,7 @@ Temporary network failures, `429`, server errors, denied Antigravity quota, and
 invalid response shapes preserve the last-good in-memory snapshot and mark it
 stale. Authentication and storage failures clear that provider's snapshot.
 Every `Retry-After` is honored for at most an hour.
+
+Snapshots live in memory. Only with Share with other apps on is the latest
+reading also written to a file, without credentials; see
+[sharing.md](sharing.md).

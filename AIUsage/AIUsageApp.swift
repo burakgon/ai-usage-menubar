@@ -38,10 +38,12 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
             store: services.store,
             preferences: services.preferences,
             launchAtLogin: services.launchAtLogin,
-            updateController: services.updateController
+            updateController: services.updateController,
+            sharing: services.sharing
         )
         menuBarController.start()
         self.menuBarController = menuBarController
+        services.sharing.start()
         installMainMenu()
 
         Task {
@@ -57,6 +59,7 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        services.sharing.stop()
         menuBarController?.stop()
         menuBarController = nil
     }

@@ -72,6 +72,14 @@ final class AppPreferences {
         }
     }
 
+    /// Writes the latest reading to a file other apps can read. Off until
+    /// the person turns it on: by default nothing leaves memory.
+    var isUsageSharingEnabled: Bool {
+        didSet {
+            defaults.set(isUsageSharingEnabled, forKey: Key.usageSharing)
+        }
+    }
+
     @ObservationIgnored
     private let defaults: UserDefaults
     @ObservationIgnored
@@ -211,6 +219,7 @@ final class AppPreferences {
             forKey: Key.refreshInterval,
             in: defaults
         ) ?? .fiveMinutes
+        isUsageSharingEnabled = defaults.bool(forKey: Key.usageSharing)
 
         if hasLegacyInstallation &&
             defaults.object(forKey: Key.hasCompletedInitialSetup) == nil {
@@ -562,5 +571,6 @@ final class AppPreferences {
         static let menuBarWindow = "menuBarWindow"
         static let usageDisplayMode = "usageDisplayMode"
         static let refreshInterval = "refreshInterval"
+        static let usageSharing = "usageSharing.v1"
     }
 }
