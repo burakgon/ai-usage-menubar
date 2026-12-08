@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "AI Usage",
+  "overlay": { "kind": "dialog", "width": 560 },
+  "palette": [
+    {
+      "title": "AI usage",
+      "command": "mod.open",
+      "args": { "name": "ai-usage" },
+      "words": "limits quota claude codex cursor copilot rate"
+    }
+  ]
+}
