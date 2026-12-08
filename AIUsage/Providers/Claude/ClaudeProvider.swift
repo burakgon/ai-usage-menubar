@@ -12,10 +12,16 @@ actor ClaudeProvider: UsageProvider {
     private var rateLimitStrikes = 0
     private var resetGrants: ClaudeResetGrants?
     private var resetGrantsCheckedAt: Date?
+    private var lastReading: (snapshot: ProviderSnapshot, readAt: Date)?
 
     /// Claude Code checks its reset grants only occasionally, and Anthropic
     /// answers a polled grants read with `429`.
     static let resetGrantsInterval: TimeInterval = 60 * 60
+
+    /// Anthropic answers frequent usage reads with an hour of `429`s, so
+    /// Claude is read at most this often. Refreshes in between, Refresh
+    /// included, show the last reading; a new login is read at once.
+    static let minimumReadInterval: TimeInterval = 15 * 60
 
     init(
         authStore: ClaudeAuthStore = ClaudeAuthStore(),
@@ -89,6 +95,9 @@ actor ClaudeProvider: UsageProvider {
                 "Claude is rate limited. Try again later.",
                 retryAt: until
             )
+        }
+        if let lastReading, !Self.isDue(lastReadAt: lastReading.readAt, now: now) {
+            return lastReading.snapshot
         }
 
         var expectedGeneration = generation
@@ -179,8 +188,16 @@ actor ClaudeProvider: UsageProvider {
         )
         rateLimitedUntil = nil
         rateLimitStrikes = 0
+        lastReading = (snapshot, fetchedAt)
         generation = expectedGeneration
         return snapshot
+    }
+
+    /// Whether Claude can be read again. A clock set back reads again too,
+    /// rather than waiting out the change.
+    static func isDue(lastReadAt: Date, now: Date) -> Bool {
+        let age = now.timeIntervalSince(lastReadAt)
+        return age < 0 || age >= minimumReadInterval
     }
 
     /// A `403` that names the organization's own setting. Signing in again or
@@ -315,6 +332,7 @@ actor ClaudeProvider: UsageProvider {
         activeCredentialFingerprint = fingerprint
         rateLimitedUntil = nil
         rateLimitStrikes = 0
+        lastReading = nil
     }
 
     private func transportFailure(_ error: Error) -> ProviderFailure {

@@ -37,6 +37,12 @@ Usage request:
 - `anthropic-beta: oauth-2025-04-20`
 - `User-Agent: claude-cli/2.1.318 (external, cli)`
 
+Claude is read at most every 15 minutes. Anthropic budgets this endpoint per
+account, shared with Claude Code and any other app reading it, and answers
+frequent reads with `429`s for up to an hour. Refreshes in between, Refresh
+included, show the last reading with the time it was read; a new login is read
+at once.
+
 At most once an hour, the same read adds `?cedar_ember=1`, which also returns
 Claude Code's banked usage-limit reset grants in `cedar_ember`. Anthropic
 throttles this variant when it is polled, so it replaces the plain read instead

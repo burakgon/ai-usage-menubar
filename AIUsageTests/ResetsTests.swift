@@ -62,7 +62,7 @@ final class ResetsTests: XCTestCase {
         let provider = makeClaudeProvider(http: http, date: date)
 
         let first = try await provider.fetch()
-        date.advance(by: 300)
+        date.advance(by: ClaudeProvider.minimumReadInterval)
         let second = try await provider.fetch()
         date.advance(by: 3_600)
         _ = try await provider.fetch()
@@ -76,6 +76,66 @@ final class ResetsTests: XCTestCase {
             ClaudeAuthStore.usageURL,
             ClaudeAuthStore.usageWithResetGrantsURL
         ])
+    }
+
+    func testClaudeIsReadAtMostEveryFifteenMinutes() async throws {
+        let date = MutableDateProvider(now)
+        let http = RoutedHTTPClient([
+            ClaudeAuthStore.usageWithResetGrantsURL.absoluteString: [
+                httpResponse(json: #"{"seven_day":{"utilization":40}}"#)
+            ],
+            ClaudeAuthStore.usageURL.absoluteString: [
+                httpResponse(json: #"{"seven_day":{"utilization":41}}"#)
+            ]
+        ])
+        let provider = makeClaudeProvider(http: http, date: date)
+
+        let first = try await provider.fetch()
+        date.advance(by: ClaudeProvider.minimumReadInterval - 1)
+        let between = try await provider.fetch()
+        date.advance(by: 1)
+        let next = try await provider.fetch()
+
+        // A refresh in between shows the last reading, dated when it was read.
+        XCTAssertEqual(between.windows.first?.usedPercent, 40)
+        XCTAssertEqual(between.fetchedAt, first.fetchedAt)
+        XCTAssertEqual(next.windows.first?.usedPercent, 41)
+        let urls = await http.capturedRequests().map(\.url)
+        XCTAssertEqual(urls, [ClaudeAuthStore.usageWithResetGrantsURL, ClaudeAuthStore.usageURL])
+    }
+
+    func testANewClaudeLoginIsReadAtOnce() async throws {
+        let date = MutableDateProvider(now)
+        let keychain = claudeKeychain(expiresAt: now.addingTimeInterval(86_400))
+        let http = RoutedHTTPClient([
+            ClaudeAuthStore.usageWithResetGrantsURL.absoluteString: [
+                httpResponse(json: #"{"seven_day":{"utilization":40}}"#)
+            ],
+            ClaudeAuthStore.usageURL.absoluteString: [
+                httpResponse(json: #"{"seven_day":{"utilization":5}}"#)
+            ]
+        ])
+        let provider = makeClaudeProvider(http: http, date: date, keychain: keychain)
+
+        _ = try await provider.fetch()
+        let other = ClaudeOAuth(
+            accessToken: "other-access",
+            refreshToken: "other-refresh",
+            expiresAt: now.addingTimeInterval(86_400).timeIntervalSince1970 * 1_000,
+            subscriptionType: "pro",
+            rateLimitTier: nil,
+            scopes: ["user:profile"]
+        )
+        try keychain.writeGenericPasswordForCurrentUser(
+            service: "Claude Code-credentials",
+            value: encodedJSON(ClaudeCredentialsDocument(claudeAiOauth: other))
+        )
+        date.advance(by: 60)
+        let snapshot = try await provider.fetch()
+
+        XCTAssertEqual(snapshot.windows.first?.usedPercent, 5)
+        let requests = await http.capturedRequests()
+        XCTAssertEqual(requests.count, 2)
     }
 
     func testThrottledGrantsReadFallsBackToPlainReadsAndBacksOff() async throws {
@@ -336,13 +396,14 @@ final class ResetsTests: XCTestCase {
 
     private func makeClaudeProvider(
         http: HTTPClient,
-        date: MutableDateProvider
+        date: MutableDateProvider,
+        keychain: MemoryKeychain? = nil
     ) -> ClaudeProvider {
         ClaudeProvider(
             authStore: ClaudeAuthStore(
                 environment: MockEnvironment(),
                 files: MemoryFiles(),
-                keychain: claudeKeychain(expiresAt: now.addingTimeInterval(86_400)),
+                keychain: keychain ?? claudeKeychain(expiresAt: now.addingTimeInterval(86_400)),
                 dateProvider: date
             ),
             client: ClaudeUsageClient(http: http),
