@@ -45,9 +45,11 @@ at once.
 
 At most once an hour, the same read adds `?cedar_ember=1`, which also returns
 Claude Code's banked usage-limit reset grants in `cedar_ember`. Anthropic
-throttles this variant when it is polled, so it replaces the plain read instead
-of adding a request, and a `429` on it postpones the next grants read by an
-hour. Anthropic shows grants only to a recent Claude Code on its CLI surface;
+throttles this variant on its own when it is polled, so it replaces the plain
+read instead of adding a request. A `429` on it postpones only the grants by an
+hour: the usage is read again without them in the same refresh, and the card
+keeps the last grants it had. Claude's cooldown starts only when that plain
+read is limited too. Anthropic shows grants only to a recent Claude Code on its CLI surface;
 `ineligible_reason` `surface` or `cli_version` is treated as unknown, while
 `no_grant` is a known zero.
 
