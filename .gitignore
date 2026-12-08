@@ -5,3 +5,6 @@ build/
 *.xcuserstate
 xcuserdata/
 design-qa.md
+# Type hints `herdr-app check` drops into a mod folder
+integrations/herdr/mods/*/gpui-kit.d.ts
+integrations/herdr/mods/*/jsconfig.json

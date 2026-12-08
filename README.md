@@ -116,6 +116,22 @@ time.
 
 </details>
 
+## Share with other apps
+
+<p align="center">
+  <img src="integrations/herdr/preview.png" width="880" alt="AI Usage's limits in Herdr: a Usage section in the sidebar lists Claude, Codex and Antigravity, each with its plan and a line per limit showing a small bar, when it resets and the percent left. Beside it, a dialog shows every limit with larger percentages and reset times.">
+</p>
+
+Turn on **Share with other apps** in Settings and AI Usage saves the limits
+it shows to a private file on your Mac. Shell prompts, status bars, widgets
+and terminals can read it without ever touching your sign-ins. The
+[AI Usage Plasma widget](https://github.com/burakgon/ai-usage-kde-widget)
+writes the same file on Linux. The [Herdr](https://herdr.dev) mod in
+[integrations/herdr](integrations/herdr) puts the limits of whichever
+computer the selected space runs on in its sidebar.
+
+The file and its format are documented in [docs/sharing.md](docs/sharing.md).
+
 ## Privacy
 
 - AI Usage reads the credentials your tools already saved on this Mac. It never
@@ -127,6 +143,9 @@ time.
   accounts changes.
 - Usage lives in memory and isn't kept across launches. When a refresh fails,
   the last values stay visible and are marked stale.
+- **Share with other apps** is off until you turn it on. Then the latest
+  reading is also saved to a file only your user can read, without any token,
+  and removed when you turn sharing off or quit AI Usage.
 
 The exact provider contracts are documented in
 [docs/provider-contracts.md](docs/provider-contracts.md).
