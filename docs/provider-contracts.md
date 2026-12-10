@@ -70,24 +70,18 @@ never expires, and expired grants are not counted. `extra_usage` reports
 `used_credits` and `monthly_limit` in minor units of `currency` with
 `decimal_places` digits, defaulting to US cents.
 
-Refresh request:
-
-- `POST https://platform.claude.com/v1/oauth/token`
-- JSON body with `grant_type`, `refresh_token`, `client_id`, and `scope`
-- client ID `9d1c250a-e61b-44d9-88ed-5944d1962f5e`
-- scope string:
-  `user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload`
-
-The access token is refreshed within five minutes of `expiresAt` (epoch
-milliseconds). A usage `401` or `403` causes at most one refresh and one retry.
-The exception is a `403` whose `error.details.error_code` is
-`oauth_not_allowed_for_organization`: the organization doesn't allow OAuth
-sign-ins, so the token is not refreshed and the card says why.
-`invalid_grant` means the session expired. A `429` honors `Retry-After`
-(seconds or HTTP date) up to an hour, and always waits at least the backoff:
-five minutes, doubling with each consecutive `429` up to an hour. The cooldown
-applies to manual refreshes too, because Anthropic budgets this endpoint per
-account and keeps its own penalty.
+AI Usage never renews Claude's login. Renewing rotates the refresh token, which
+retires the one Claude Code holds and logs Claude Code out, so the login is
+left to Claude Code. Past `expiresAt` (epoch milliseconds) the token is not
+sent, and a usage `401` or `403` is not retried: the card keeps its last
+reading and says it is waiting for Claude Code to renew the login. A new login
+in the Keychain or the credentials file is read at once. The exception is a
+`403` whose `error.details.error_code` is `oauth_not_allowed_for_organization`:
+the organization doesn't allow OAuth sign-ins, and the card says why. A `429`
+honors `Retry-After` (seconds or HTTP date) up to an hour, and always waits at
+least the backoff: five minutes, doubling with each consecutive `429` up to an
+hour. The cooldown applies to manual refreshes too, because Anthropic budgets
+this endpoint per account and keeps its own penalty.
 
 The display plan follows Anthropic's names: `max` with a `20x` or `ultra`
 `rateLimitTier` is **Ultra**, other `max` plans are **Max**, and other plans
