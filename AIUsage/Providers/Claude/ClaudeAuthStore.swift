@@ -28,29 +28,6 @@ struct ClaudeCredentialState: Equatable, Sendable {
     }
 }
 
-struct ClaudeCredentialGeneration: Equatable, Sendable {
-    struct Candidate: Equatable, Sendable {
-        let oauth: ClaudeOAuth
-        let source: ClaudeCredentialState.Source
-    }
-
-    var candidates: [Candidate]
-
-    init(_ states: [ClaudeCredentialState]) {
-        candidates = states
-            .filter(\.hasUsableAccessToken)
-            .map { Candidate(oauth: $0.oauth, source: $0.source) }
-    }
-
-    func replacing(_ state: ClaudeCredentialState) -> Self {
-        var copy = self
-        if let index = copy.candidates.firstIndex(where: { $0.source == state.source }) {
-            copy.candidates[index] = Candidate(oauth: state.oauth, source: state.source)
-        }
-        return copy
-    }
-}
-
 struct ClaudeAuthStore: Sendable {
     static let usageURL = URL(string: "https://api.anthropic.com/api/oauth/usage")!
     /// The same usage read with Claude Code's reset-grant inventory
@@ -59,8 +36,6 @@ struct ClaudeAuthStore: Sendable {
     static let usageWithResetGrantsURL = URL(
         string: "https://api.anthropic.com/api/oauth/usage?cedar_ember=1"
     )!
-    static let refreshURL = URL(string: "https://platform.claude.com/v1/oauth/token")!
-    static let clientID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
     static let requiredUsageScope = "user:profile"
 
     let environment: EnvironmentReading
@@ -91,71 +66,16 @@ struct ClaudeAuthStore: Sendable {
         return candidates
     }
 
-    func credentialGeneration() -> ClaudeCredentialGeneration {
-        ClaudeCredentialGeneration(loadCandidates())
-    }
-
-    func needsRefresh(_ oauth: ClaudeOAuth) -> Bool {
+    /// Whether the access token is past `expiresAt` (epoch milliseconds).
+    /// Without an expiry the token is tried, and a `401` tells.
+    func hasExpired(_ oauth: ClaudeOAuth) -> Bool {
         guard let expiresAt = oauth.expiresAt else { return false }
-        return expiresAt - dateProvider.now().timeIntervalSince1970 * 1_000 <= 5 * 60 * 1_000
+        return expiresAt <= dateProvider.now().timeIntervalSince1970 * 1_000
     }
 
     func hasUsageScope(_ oauth: ClaudeOAuth) -> Bool {
         guard let scopes = oauth.scopes, !scopes.isEmpty else { return true }
         return scopes.contains(Self.requiredUsageScope)
-    }
-
-    func save(
-        _ state: ClaudeCredentialState,
-        ifUnchanged expected: ClaudeCredentialGeneration
-    ) throws -> Bool {
-        guard credentialGeneration() == expected else { return false }
-
-        // Claude Code keeps more than the login in this document: its MCP
-        // server logins live beside it. The refreshed login is merged into
-        // the stored JSON so everything else is written back untouched.
-        guard let stored = try storedText(for: state.source),
-              var document = ProviderParsing.objectWithHexFallback(stored) else {
-            throw ProviderFailure(.storage, "Claude credentials could not be updated.")
-        }
-        let refreshed = try JSONEncoder().encode(state.oauth)
-        guard let patch = try JSONSerialization.jsonObject(with: refreshed)
-            as? [String: Any] else {
-            throw ProviderFailure(.storage, "Claude credentials could not be encoded.")
-        }
-        var login = document["claudeAiOauth"] as? [String: Any] ?? [:]
-        for (key, value) in patch {
-            login[key] = value
-        }
-        document["claudeAiOauth"] = login
-        let data = try JSONSerialization.data(
-            withJSONObject: document,
-            options: [.sortedKeys, .withoutEscapingSlashes]
-        )
-        guard let text = String(data: data, encoding: .utf8) else {
-            throw ProviderFailure(.storage, "Claude credentials could not be encoded.")
-        }
-
-        switch state.source {
-        case .file:
-            try files.writeText(credentialsPath(), text)
-        case .keychainCurrentUser(let service):
-            try keychain.writeGenericPasswordForCurrentUser(service: service, value: text)
-        case .keychainLegacy(let service):
-            try keychain.writeGenericPassword(service: service, value: text)
-        }
-        return true
-    }
-
-    private func storedText(for source: ClaudeCredentialState.Source) throws -> String? {
-        switch source {
-        case .file:
-            try files.readText(credentialsPath())
-        case .keychainCurrentUser(let service):
-            try keychain.readGenericPasswordForCurrentUser(service: service)
-        case .keychainLegacy(let service):
-            try keychain.readGenericPassword(service: service)
-        }
     }
 
     private func loadKeychainCredentials() -> ClaudeCredentialState? {

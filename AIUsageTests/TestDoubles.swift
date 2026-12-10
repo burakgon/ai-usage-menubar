@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 @testable import AIUsage
 
 struct FixedDateProvider: DateProviding {
@@ -93,31 +94,6 @@ final class MemoryKeychain: KeychainAccessing, @unchecked Sendable {
     func currentValue(service: String) -> String? {
         lock.withLock { currentUser[service] }
     }
-}
-
-/// A current-user Keychain item whose value is different on every read, as
-/// when its owner rewrites it between two reads.
-final class RotatingKeychain: KeychainAccessing, @unchecked Sendable {
-    private let lock = NSLock()
-    private let value: @Sendable (Int) -> String
-    private var reads = 0
-
-    init(value: @escaping @Sendable (Int) -> String) {
-        self.value = value
-    }
-
-    func readGenericPassword(service: String) throws -> String? { nil }
-
-    func writeGenericPassword(service: String, value: String) throws {}
-
-    func readGenericPasswordForCurrentUser(service: String) throws -> String? {
-        lock.withLock {
-            reads += 1
-            return value(reads)
-        }
-    }
-
-    func writeGenericPasswordForCurrentUser(service: String, value: String) throws {}
 }
 
 actor MockHTTPClient: HTTPClient {
@@ -318,4 +294,18 @@ func claudeKeychain(
         "Claude Code-credentials":
             encodedJSON(ClaudeCredentialsDocument(claudeAiOauth: oauth))
     ])
+}
+
+/// The failure a fetch is expected to end with.
+func failure(of provider: ClaudeProvider) async -> ProviderFailure? {
+    do {
+        _ = try await provider.fetch()
+        XCTFail("Expected a failure")
+        return nil
+    } catch let failure as ProviderFailure {
+        return failure
+    } catch {
+        XCTFail("Unexpected error: \(error)")
+        return nil
+    }
 }

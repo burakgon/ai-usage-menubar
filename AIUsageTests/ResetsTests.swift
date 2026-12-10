@@ -436,17 +436,4 @@ final class ResetsTests: XCTestCase {
             dateProvider: date
         )
     }
-
-    private func failure(of provider: ClaudeProvider) async -> ProviderFailure? {
-        do {
-            _ = try await provider.fetch()
-            XCTFail("Expected a failure")
-            return nil
-        } catch let failure as ProviderFailure {
-            return failure
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-            return nil
-        }
-    }
 }
