@@ -13,6 +13,9 @@ actor ClaudeProvider: UsageProvider {
     private var resetGrants: ClaudeResetGrants?
     private var resetGrantsCheckedAt: Date?
     private var lastReading: (snapshot: ProviderSnapshot, readAt: Date)?
+    /// Logins the usage read turned down, by fingerprint. Each is sent again
+    /// only after the read interval, or at once when Claude Code replaces it.
+    private var rejections: [Data: (failure: ProviderFailure, at: Date)] = [:]
 
     /// Claude Code checks its reset grants only occasionally, and Anthropic
     /// answers a polled grants read with `429`.
@@ -25,6 +28,16 @@ actor ClaudeProvider: UsageProvider {
         .transient,
         "Waiting for Claude Code to renew its login. Run `claude` if this lasts."
     )
+
+    /// Claude Code renews a login with its refresh token. A login without one
+    /// can only be replaced by signing in again.
+    static func expiredFailure(_ oauth: ClaudeOAuth) -> ProviderFailure {
+        guard oauth.refreshToken?.trimmingCharacters(in: .whitespacesAndNewlines)
+            .isEmpty == false else {
+            return ProviderFailure(.authentication, "Token expired. Run `claude` to log in again.")
+        }
+        return waitingForRenewal
+    }
 
     /// Anthropic answers frequent usage reads with an hour of `429`s, so
     /// Claude is read at most this often. Refreshes in between, Refresh
@@ -50,23 +63,23 @@ actor ClaudeProvider: UsageProvider {
             )
         }
 
-        var waitsForRenewal = false
-        var lastAuthenticationFailure: ProviderFailure?
+        let fingerprints = Set(candidates.map { Self.fingerprint($0.oauth) })
+        rejections = rejections.filter { fingerprints.contains($0.key) }
+
+        // The first source's failure is the one reported, so a stale copy in
+        // a later source can't hide what is wrong with the login in use.
+        var firstFailure: ProviderFailure?
 
         for candidate in candidates {
             do {
                 return try await probe(candidate)
-            } catch let failure as ProviderFailure where failure == Self.waitingForRenewal {
-                waitsForRenewal = true
-            } catch let failure as ProviderFailure where failure.kind == .authentication {
-                lastAuthenticationFailure = failure
+            } catch let failure as ProviderFailure
+                where failure.kind == .authentication || failure == Self.waitingForRenewal {
+                firstFailure = firstFailure ?? failure
             }
         }
 
-        if waitsForRenewal {
-            throw Self.waitingForRenewal
-        }
-        throw lastAuthenticationFailure ?? ProviderFailure(
+        throw firstFailure ?? ProviderFailure(
             .authentication,
             "Not logged in. Run `claude` to authenticate."
         )
@@ -80,21 +93,29 @@ actor ClaudeProvider: UsageProvider {
             )
         }
 
-        activateCooldown(for: state.oauth)
+        // The reading and the 429 backoff belong to the login in use. Another
+        // login takes them over only once it is read or limited itself, so an
+        // old copy in another source can't restart them on every refresh.
+        let fingerprint = Self.fingerprint(state.oauth)
         let now = dateProvider.now()
-        if let until = rateLimitedUntil, now < until {
-            throw ProviderFailure(
-                .rateLimited,
-                "Claude is rate limited. Try again later.",
-                retryAt: until
-            )
+        if let rejection = rejections[fingerprint],
+           !Self.isDue(lastReadAt: rejection.at, now: now) {
+            throw rejection.failure
         }
-        if let lastReading, !Self.isDue(lastReadAt: lastReading.readAt, now: now) {
-            return lastReading.snapshot
+        if fingerprint == activeCredentialFingerprint {
+            if let until = rateLimitedUntil, now < until {
+                throw ProviderFailure(
+                    .rateLimited,
+                    "Claude is rate limited. Try again later.",
+                    retryAt: until
+                )
+            }
+            if let lastReading, !Self.isDue(lastReadAt: lastReading.readAt, now: now) {
+                return lastReading.snapshot
+            }
         }
-
         if authStore.hasExpired(state.oauth) {
-            throw Self.waitingForRenewal
+            throw Self.expiredFailure(state.oauth)
         }
 
         guard let accessToken = nonEmpty(state.oauth.accessToken) else {
@@ -108,15 +129,18 @@ actor ClaudeProvider: UsageProvider {
             accessToken: accessToken,
             includingResetGrants: &readsResetGrants
         )
-        if let blocked = Self.organizationBlockFailure(response) {
-            throw blocked
-        }
-        if response.statusCode == 401 || response.statusCode == 403 {
-            // The login was revoked or expired early; Claude Code renews it.
-            throw Self.waitingForRenewal
+        // The login was revoked or expired early, which Claude Code fixes by
+        // renewing it, or its organization doesn't allow the read. Neither
+        // changes by sending it again.
+        if let rejected = Self.organizationBlockFailure(response)
+            ?? ([401, 403].contains(response.statusCode)
+                ? Self.expiredFailure(state.oauth) : nil) {
+            rejections[fingerprint] = (rejected, dateProvider.now())
+            throw rejected
         }
 
         if response.statusCode == 429 {
+            activateCooldown(for: fingerprint)
             let failedAt = dateProvider.now()
             // Anthropic budgets this endpoint per account and keeps its own
             // penalty, so repeated limits wait progressively longer.
@@ -144,6 +168,7 @@ actor ClaudeProvider: UsageProvider {
             resets: resetGrants?.resets(at: fetchedAt),
             now: fetchedAt
         )
+        activeCredentialFingerprint = fingerprint
         rateLimitedUntil = nil
         rateLimitStrikes = 0
         lastReading = (snapshot, fetchedAt)
@@ -214,8 +239,9 @@ actor ClaudeProvider: UsageProvider {
         }
     }
 
-    private func activateCooldown(for oauth: ClaudeOAuth) {
-        let fingerprint = Self.fingerprint(oauth)
+    /// Makes `fingerprint` the login in use, starting without a reading or a
+    /// backoff when it wasn't already.
+    private func activateCooldown(for fingerprint: Data) {
         guard fingerprint != activeCredentialFingerprint else { return }
         activeCredentialFingerprint = fingerprint
         rateLimitedUntil = nil
