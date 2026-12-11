@@ -41,6 +41,29 @@ final class AuthStoreTests: XCTestCase {
         XCTAssertTrue(keychain.genericReads.isEmpty)
     }
 
+    func testClaudeReadsAHexEncodedCredentialsDocument() throws {
+        // `security` prints an item as hex when it holds bytes it won't print
+        // as text.
+        let json = """
+        {"claudeAiOauth":{"accessToken":"access","refreshToken":"refresh"},\
+        "mcpOAuth":{"server|0123abcd":{"accessToken":"mcp-access"}}}
+        """
+        let keychain = MemoryKeychain(currentUser: [
+            "Claude Code-credentials": Data(json.utf8).map { String(format: "%02x", $0) }.joined()
+        ])
+        let store = ClaudeAuthStore(
+            environment: MockEnvironment(),
+            files: MemoryFiles(),
+            keychain: keychain
+        )
+
+        let state = try XCTUnwrap(store.loadCandidates().first)
+
+        XCTAssertEqual(state.oauth.accessToken, "access")
+        XCTAssertEqual(state.oauth.refreshToken, "refresh")
+        XCTAssertEqual(state.source, .keychainCurrentUser(service: "Claude Code-credentials"))
+    }
+
     func testClaudeScopeRulesAllowUnknownButRejectKnownMissingProfile() {
         let store = ClaudeAuthStore(
             environment: MockEnvironment(),

@@ -73,9 +73,14 @@ never expires, and expired grants are not counted. `extra_usage` reports
 AI Usage never renews Claude's login. Renewing rotates the refresh token, which
 retires the one Claude Code holds and logs Claude Code out, so the login is
 left to Claude Code. Past `expiresAt` (epoch milliseconds) the token is not
-sent, and a usage `401` or `403` is not retried: the card keeps its last
-reading and says it is waiting for Claude Code to renew the login. A new login
-in the Keychain or the credentials file is read at once. The exception is a
+sent, and a usage `401` or `403` turns the login down: the card keeps its last
+reading and says it is waiting for Claude Code to renew the login. A login
+that was turned down is sent again only after the same 15 minutes, and a new
+login in the Keychain or the credentials file is read at once. A login without
+a refresh token can't be renewed, so once it expires the card asks you to log
+in again. The last reading and the `429` backoff belong to the login in use:
+an expired or turned-down copy in another source doesn't restart them, and
+when no login can be read, the first source's reason is shown. The exception is a
 `403` whose `error.details.error_code` is `oauth_not_allowed_for_organization`:
 the organization doesn't allow OAuth sign-ins, and the card says why. A `429`
 honors `Retry-After` (seconds or HTTP date) up to an hour, and always waits at
@@ -338,16 +343,13 @@ login.
 ## Persistence and failure policy
 
 Rotated credentials are persisted only to the source from which they were
-loaded. Claude compares the complete ordered credential generation before
-writing and again before publishing usage. When the generation changed, the
-credentials are reloaded once; a second change ends that refresh as a
-temporary failure without probing the logins loaded before it. Codex compares
+loaded. Claude's login is never written: AI Usage only reads it. Codex compares
 the exact source before writing. This prevents an in-flight refresh from
 overwriting a new CLI login.
 
-Temporary network failures, `429`, server errors, denied Antigravity quota, and
-invalid response shapes preserve the last-good in-memory snapshot and mark it
-stale. Authentication and storage failures clear that provider's snapshot.
+Temporary network failures, `429`, server errors, denied Antigravity quota, a
+Claude login waiting for Claude Code to renew it, and invalid response shapes
+preserve the last-good in-memory snapshot and mark it stale. Authentication and storage failures clear that provider's snapshot.
 Every `Retry-After` is honored for at most an hour.
 
 Snapshots live in memory. Only with Share with other apps on is the latest
