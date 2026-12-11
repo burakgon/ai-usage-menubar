@@ -6,6 +6,35 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.6.1</title>
+            <pubDate>Fri, 11 Dec 2026 11:30:53 +0300</pubDate>
+            <link>https://github.com/burakgon/ai-usage-menubar</link>
+            <sparkle:version>19</sparkle:version>
+            <sparkle:shortVersionString>0.6.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.6.1
+
+This release stops AI Usage from logging Claude Code out, and lets the panel
+grow with the tools you track.
+
+- Leave renewing Claude's login to Claude Code. AI Usage renewed the login
+  itself when it expired, which retired the one Claude Code held, so a later
+  Claude Code session could ask you to log in again. AI Usage now only reads
+  the login. When it expires while Claude Code isn't running, the Claude card
+  keeps its last reading and says it's waiting for Claude Code to renew it,
+  and the first refresh after Claude Code does reads it again. A login that
+  Anthropic turns down is sent again only after 15 minutes, not on every
+  refresh.
+- Size the panel to the tools you track. The list no longer scrolls within a
+  fixed height: it grows with your tools and scrolls only when it would run
+  past the bottom of the screen.
+- Keep the plan badge readable with Reduce Transparency on.
+
+Thanks to straki, zthreefires, and esenmx for their contributions and reports.
+]]></description>
+            <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.6.1/AI-Usage.dmg" length="4667711" type="application/octet-stream" sparkle:edSignature="9AnZYqZ0UQc1DJg6eatebkgMPTG/9DdWcdYGVryUDwWzyX1QdWRkCCvjgu2/C66Z+VZrVIiY+aYtDkVyZGOuBw=="/>
+        </item>
+        <item>
             <title>0.6.0</title>
             <pubDate>Tue, 08 Dec 2026 16:18:39 +0300</pubDate>
             <link>https://github.com/burakgon/ai-usage-menubar</link>
@@ -131,28 +160,9 @@ Thanks to straki and whale9820 for these fixes.
 ]]></description>
             <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.3.2/AI-Usage.dmg" length="4240386" type="application/octet-stream" sparkle:edSignature="fcbEvD7VqFlPG5qYeD4ZxguEp0GA2P0x14ShVQiXeDMk3CQeOt690r47NsY6qwTEahZmf0fkeruGmjqaiHD3Cg=="/>
         </item>
-        <item>
-            <title>0.3.1</title>
-            <pubDate>Thu, 05 Nov 2026 15:38:30 +0300</pubDate>
-            <link>https://github.com/burakgon/ai-usage-menubar</link>
-            <sparkle:version>14</sparkle:version>
-            <sparkle:shortVersionString>0.3.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.3.1
-
-This release keeps the providers AI Usage starts tracking after an update.
-
-- Remember newly supported providers after a relaunch. Since 0.2.0, Cursor,
-  Antigravity, GitHub Copilot, Devin, and Grok could stop being tracked the
-  next time AI Usage opened, and 0.3.0 did the same to Z.ai.
-- Track them again once on installations where they were dropped. A provider
-  you turn off in Settings stays off.
-]]></description>
-            <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.3.1/AI-Usage.dmg" length="4235642" type="application/octet-stream" sparkle:edSignature="ifpuk/HnWIYay722jEzosfUGDrDarVwUB78ha+nYCuHYOSM6vNr8qJ4h7W6vAYTxcOGX9KQnbEXd98OmDb+8BA=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: +4x3GT4b1kfh4Btgxh2a3OCWSSJmdv8Zk7zd7Idq3qjoW9aEfpEkTSKpjrCARyigKyWqwV0/qS93DDbdPgZoDQ==
-length: 9287
+edSignature: VGKKbAHupfB8JyXuSmgCsWdaUVsEP4ZfHW68Tx8ISjCJREH0/15Fre6L3dF3XSFt9KrUAYPr75k3/lheHK/yBg==
+length: 9861
 -->
