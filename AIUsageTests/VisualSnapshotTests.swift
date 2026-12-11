@@ -138,7 +138,10 @@ final class VisualSnapshotTests: XCTestCase {
 
     func testDashboardGrowsWithProvidersUpToItsMaximumHeight() async {
         let store = await makeFullyPopulatedStore()
-        func dashboard(maxHeight: CGFloat?) -> some View {
+        func dashboard(
+            providers: [ProviderID] = ProviderID.allCases,
+            maxHeight: CGFloat?
+        ) -> some View {
             DashboardView(
                 store: store,
                 launchAtLogin: LaunchAtLoginController(service: SnapshotLoginService()),
@@ -146,10 +149,15 @@ final class VisualSnapshotTests: XCTestCase {
                 refreshInterval: .constant(.fiveMinutes),
                 availableUpdateVersion: nil,
                 isCheckingForUpdates: false,
+                providerOrder: providers,
                 maxHeight: maxHeight
             )
         }
 
+        let threeProvidersHeight = measuredSize(
+            of: dashboard(providers: [.claude, .codex, .cursor], maxHeight: nil),
+            width: panelWidth
+        ).height
         let fullHeight = measuredSize(
             of: dashboard(maxHeight: nil),
             width: panelWidth
@@ -163,7 +171,9 @@ final class VisualSnapshotTests: XCTestCase {
             width: panelWidth
         ).height
 
-        XCTAssertGreaterThan(fullHeight, 400)
+        // Every provider adds its own height, rather than scrolling within a
+        // fixed one.
+        XCTAssertGreaterThan(fullHeight, threeProvidersHeight + 500)
         XCTAssertEqual(roomyHeight, fullHeight, accuracy: 0.5)
         XCTAssertEqual(cappedHeight, 400, accuracy: 0.5)
     }

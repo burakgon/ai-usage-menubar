@@ -293,6 +293,8 @@ enum MenuBarPanelRoute: Equatable {
 final class MenuBarController: NSObject, NSPopoverDelegate {
     // Room for the popover's arrow and a gap above the bottom of the screen.
     private static let panelScreenMargin: CGFloat = 40
+    // Keeps the header, a provider and the footer on a very short screen.
+    private static let panelMinimumHeight: CGFloat = 280
 
     private let store: UsageStore
     private let preferences: AppPreferences
@@ -463,9 +465,18 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     private var panelMaxHeight: CGFloat? {
-        let screen = statusItem?.button?.window?.screen ?? NSScreen.main
-        guard let screen else { return nil }
-        return screen.visibleFrame.height - Self.panelScreenMargin
+        let buttonWindow = statusItem?.button?.window
+        guard let screen = buttonWindow?.screen ?? NSScreen.main else { return nil }
+        // The panel hangs below the menu bar item. A menu bar that hides
+        // itself doesn't take its height out of the visible frame.
+        let top = min(
+            buttonWindow?.frame.minY ?? .greatestFiniteMagnitude,
+            screen.visibleFrame.maxY
+        )
+        return max(
+            Self.panelMinimumHeight,
+            top - screen.visibleFrame.minY - Self.panelScreenMargin
+        )
     }
 
     func popoverDidClose(_ notification: Notification) {

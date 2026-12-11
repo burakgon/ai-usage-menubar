@@ -35,6 +35,9 @@ private final class ShowcaseStudio {
     static let locale = Locale(identifier: "en_US")
     private static let sceneWidth: CGFloat = 960
     private static let menuBarHeight: CGFloat = 32
+    // The panel as a small display fits it, with the provider list
+    // scrolling, so the hero and the social preview stay inside their scenes.
+    private static let panelMaxHeight: CGFloat = 493
 
     private let directory: URL
     private let only: Set<String>?
@@ -107,7 +110,8 @@ private final class ShowcaseStudio {
                 usageDisplayMode: .constant(.remaining),
                 refreshInterval: .constant(.fiveMinutes),
                 availableUpdateVersion: nil,
-                isCheckingForUpdates: false
+                isCheckingForUpdates: false,
+                maxHeight: Self.panelMaxHeight
             ),
             width: MenuBarPanelRoute.dashboard.width
         )
@@ -243,7 +247,8 @@ private final class ShowcaseStudio {
                 usageDisplayMode: .constant(.remaining),
                 refreshInterval: .constant(.fiveMinutes),
                 availableUpdateVersion: nil,
-                isCheckingForUpdates: false
+                isCheckingForUpdates: false,
+                maxHeight: Self.panelMaxHeight
             ),
             width: MenuBarPanelRoute.dashboard.width
         )
