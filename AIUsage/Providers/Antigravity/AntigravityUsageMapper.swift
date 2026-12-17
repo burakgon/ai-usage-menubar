@@ -34,7 +34,45 @@ enum AntigravityUsageMapper {
     ) -> ProviderSnapshot? {
         let groupLists = bodies.compactMap(groups)
         guard !groupLists.isEmpty else { return nil }
+        return snapshot(groupLists, planName: planName, now: now)
+    }
 
+    static func cliSummary(_ data: Data, now: Date) -> ProviderSnapshot? {
+        guard let root = try? ProviderParsing.object(from: data),
+              ProviderParsing.string(root["status"]) == "SUCCESS",
+              ProviderParsing.double(root["num_turns"]) == 0,
+              let command = ProviderParsing.object(root["command"]),
+              ProviderParsing.string(command["name"]) == "usage",
+              let report = ProviderParsing.object(command["data"])
+        else {
+            return nil
+        }
+
+        // Normalize the CLI report to the same quotas as the desktop response.
+        let groups = ProviderParsing.array(report["groups"]).map { group in
+            let buckets = ProviderParsing.array(group["buckets"]).map { bucket in
+                [
+                    "bucketId": bucket["id"],
+                    "window": bucket["window"],
+                    "remainingFraction": bucket["remaining_fraction"],
+                    "resetTime": bucket["reset_time"],
+                    "disabled": bucket["disabled"]
+                ].compactMapValues { $0 }
+            }
+            return [
+                "displayName": group["name"] ?? "",
+                "buckets": buckets
+            ]
+        }
+        let result = snapshot([groups], planName: nil, now: now)
+        return result.windows.isEmpty ? nil : result
+    }
+
+    private static func snapshot(
+        _ groupLists: [[[String: Any]]],
+        planName: String?,
+        now: Date
+    ) -> ProviderSnapshot {
         var windows: [QuotaWindow] = []
         for group in groupLists.joined()
         where ProviderParsing.string(group["displayName"]) != argonGroupName {

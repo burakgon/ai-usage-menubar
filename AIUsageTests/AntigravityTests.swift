@@ -6,6 +6,66 @@ final class AntigravityTests: XCTestCase {
     private let prod = "https://cloudcode-pa.googleapis.com"
     private let daily = "https://daily-cloudcode-pa.googleapis.com"
 
+    func testSignedInCLIReportsQuotaWithoutAccessingLegacyKeychain() async throws {
+        let executable = "/test/bin/agy"
+        let runner = ScriptedProcessRunner([
+            executable: ProcessResult(exitCode: 0, stdout: """
+            {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{
+              "groups":[
+                {"name":"Gemini Models","buckets":[
+                  {"id":"gemini-5h","remaining_fraction":0.39,"reset_time":"2027-01-15T12:00:00Z"},
+                  {"id":"gemini-weekly","remaining_fraction":0.84}
+                ]},
+                {"name":"Gemini 4 Argon","buckets":[
+                  {"id":"argon-weekly","window":"weekly","remaining_fraction":0.55}
+                ]},
+                {"name":"Claude and GPT models","buckets":[
+                  {"id":"3p-5h","remaining_fraction":1}
+                ]}
+              ]
+            }}}
+            """, stderr: "")
+        ], argumentResults: [
+            ["--version"]: ProcessResult(exitCode: 0, stdout: "1.5.32\n", stderr: "")
+        ])
+        let provider = AntigravityProvider(
+            authStore: AntigravityAuthStore(runner: runner),
+            cliClient: AntigravityCLIClient(runner: runner, findExecutable: { executable }),
+            dateProvider: FixedDateProvider(value: now)
+        )
+
+        let snapshot = try await provider.fetch()
+        XCTAssertEqual(snapshot.windows.map(\.kind), [.session, .weekly, .argonWeekly, .claudePool])
+        XCTAssertEqual(snapshot.windows.map(\.usedPercent), [61, 16, 45, 0])
+        XCTAssertEqual(snapshot.windows.first?.resetsAt, ProviderParsing.date("2027-01-15T12:00:00Z"))
+        XCTAssertNil(snapshot.windows.last?.resetsAt)
+        XCTAssertEqual(runner.recordedCalls().map(\.executable), [executable, executable])
+        XCTAssertEqual(
+            runner.recordedCalls().map(\.arguments),
+            [["--version"], ["--log-file", "/dev/null", "usage", "--json"]]
+        )
+    }
+
+    func testCLIWithoutUsageSubcommandIsLeftToTheLegacyReader() throws {
+        let executable = "/test/bin/agy"
+        let runner = ScriptedProcessRunner([
+            executable: ProcessResult(exitCode: 0, stdout: "1.5.9\n", stderr: "")
+        ])
+        let cli = AntigravityCLIClient(runner: runner, findExecutable: { executable })
+
+        XCTAssertNil(try cli.snapshot(now: now))
+        XCTAssertEqual(runner.recordedCalls().map(\.arguments), [["--version"]])
+    }
+
+    func testCLIRejectsFailedOrEmptyReports() {
+        for report in [
+            #"{"status":"ERROR","num_turns":0,"command":{"name":"usage","data":{"groups":[]}}}"#,
+            #"{"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[]}}}"#
+        ] {
+            XCTAssertNil(AntigravityUsageMapper.cliSummary(Data(report.utf8), now: now))
+        }
+    }
+
     // MARK: - Mapper
 
     func testSummaryMergesPoolsAcrossHostsWithTheFirstAnswerWinning() throws {
@@ -726,6 +786,7 @@ final class AntigravityTests: XCTestCase {
                 files: files,
                 dateProvider: date
             ),
+            cliClient: AntigravityCLIClient(findExecutable: { nil }),
             client: AntigravityUsageClient(http: http),
             localClient: local,
             dateProvider: date
