@@ -188,10 +188,12 @@ private extension Data {
 final class ScriptedProcessRunner: ProcessRunning, @unchecked Sendable {
     private let lock = NSLock()
     private let results: [String: ProcessResult]
+    private let argumentResults: [[String]: ProcessResult]
     private var calls: [(executable: String, arguments: [String])] = []
 
-    init(_ results: [String: ProcessResult]) {
+    init(_ results: [String: ProcessResult], argumentResults: [[String]: ProcessResult] = [:]) {
         self.results = results
+        self.argumentResults = argumentResults
     }
 
     func run(
@@ -202,7 +204,7 @@ final class ScriptedProcessRunner: ProcessRunning, @unchecked Sendable {
     ) throws -> ProcessResult {
         lock.withLock {
             calls.append((executable, arguments))
-            return results[executable] ??
+            return argumentResults[arguments] ?? results[executable] ??
                 ProcessResult(exitCode: 1, stdout: "", stderr: "")
         }
     }

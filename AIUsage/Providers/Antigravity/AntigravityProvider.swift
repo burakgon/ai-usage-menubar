@@ -2,11 +2,12 @@ import Foundation
 
 /// Antigravity quota, read the way the Antigravity client reads it.
 ///
-/// 1. Google Cloud Code, with the client's User-Agent and metadata and the
+/// 1. The installed Antigravity CLI's native quota report.
+/// 2. If the CLI lacks the quota command, Google Cloud Code, with the client's metadata and the
 ///    account's own Cloud project. This works while Antigravity is closed.
 ///    The quota summary comes from the daily host first, because it holds
 ///    the counters the Antigravity tools themselves show.
-/// 2. When Google refuses or cannot be reached, a running Antigravity app or
+/// 3. When Google refuses or cannot be reached, a running Antigravity app or
 ///    `agy` CLI, which serves the same summary on its loopback listener.
 ///
 /// `fetchAvailableModels` is deliberately not a source: it answers
@@ -30,6 +31,7 @@ actor AntigravityProvider: UsageProvider {
     private static let codeAssistInterval: TimeInterval = 60 * 60
 
     private let authStore: AntigravityAuthStore
+    private let cliClient: AntigravityCLIClient
     private let client: AntigravityUsageClient
     private let localClient: AntigravityLocalClient
     private let dateProvider: DateProviding
@@ -37,17 +39,23 @@ actor AntigravityProvider: UsageProvider {
 
     init(
         authStore: AntigravityAuthStore = AntigravityAuthStore(),
+        cliClient: AntigravityCLIClient = AntigravityCLIClient(),
         client: AntigravityUsageClient = AntigravityUsageClient(),
         localClient: AntigravityLocalClient = AntigravityLocalClient(),
         dateProvider: DateProviding = SystemDateProvider()
     ) {
         self.authStore = authStore
+        self.cliClient = cliClient
         self.client = client
         self.localClient = localClient
         self.dateProvider = dateProvider
     }
 
     func fetch() async throws -> ProviderSnapshot {
+        if let snapshot = try cliClient.snapshot(now: dateProvider.now()) {
+            return snapshot
+        }
+
         let cloudFailure: ProviderFailure
         do {
             if let auth = try authStore.load() {
