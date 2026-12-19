@@ -2,13 +2,17 @@ import Foundation
 
 /// Antigravity quota, read the way the Antigravity client reads it.
 ///
-/// 1. The installed Antigravity CLI's native quota report.
-/// 2. If the CLI lacks the quota command, Google Cloud Code, with the client's metadata and the
-///    account's own Cloud project. This works while Antigravity is closed.
-///    The quota summary comes from the daily host first, because it holds
-///    the counters the Antigravity tools themselves show.
-/// 3. When Google refuses or cannot be reached, a running Antigravity app or
-///    `agy` CLI, which serves the same summary on its loopback listener.
+/// 1. Google Cloud Code, with the client's User-Agent and metadata and the
+///    account's own Cloud project. This works while Antigravity is closed and
+///    also supplies the subscription plan. The quota summary comes from the
+///    daily host first, because it holds the counters the Antigravity tools
+///    themselves show.
+/// 2. When Google refuses, the legacy Keychain login is absent or expired, or
+///    Google cannot be reached, a running Antigravity app or `agy` CLI, which
+///    serves the same summary on its loopback listener.
+/// 3. Otherwise, when `agy` 1.5.22 or later is installed (and Cloud Code did
+///    not rate-limit the read), `agy usage --json`, so CLI-only sign-ins and
+///    closed Starter accounts still report live limits.
 ///
 /// `fetchAvailableModels` is deliberately not a source: it answers
 /// `remainingFraction: 1` for every model even when most of the weekly quota
@@ -52,10 +56,6 @@ actor AntigravityProvider: UsageProvider {
     }
 
     func fetch() async throws -> ProviderSnapshot {
-        if let snapshot = try cliClient.snapshot(now: dateProvider.now()) {
-            return snapshot
-        }
-
         let cloudFailure: ProviderFailure
         do {
             if let auth = try authStore.load() {
@@ -82,6 +82,24 @@ actor AntigravityProvider: UsageProvider {
            ) {
             return snapshot
         }
+
+        if cloudFailure.kind != .rateLimited {
+            switch await cliClient.snapshot(
+                planName: codeAssist?.plan,
+                now: dateProvider.now()
+            ) {
+            case let .snapshot(snapshot):
+                return snapshot
+            case .unavailable, .signedOut:
+                break
+            case let .failure(cliFailure):
+                if cloudFailure.kind == .authentication ||
+                    cloudFailure.kind == .storage {
+                    throw cliFailure
+                }
+            }
+        }
+
         throw cloudFailure
     }
 

@@ -6,31 +6,42 @@ final class AntigravityTests: XCTestCase {
     private let prod = "https://cloudcode-pa.googleapis.com"
     private let daily = "https://daily-cloudcode-pa.googleapis.com"
 
-    func testSignedInCLIReportsQuotaWithoutAccessingLegacyKeychain() async throws {
+    private var cliUsageJSON: String {
+        """
+        {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{
+          "groups":[
+            {"name":"Gemini Models","buckets":[
+              {"id":"gemini-5h","remaining_fraction":0.39,"reset_time":"2027-01-15T12:00:00Z"},
+              {"id":"gemini-weekly","remaining_fraction":0.84}
+            ]},
+            {"name":"Gemini 4 Argon","buckets":[
+              {"id":"argon-weekly","window":"weekly","remaining_fraction":0.55}
+            ]},
+            {"name":"Claude and GPT models","buckets":[
+              {"id":"3p-5h","remaining_fraction":1}
+            ]}
+          ]
+        }}}
+        """
+    }
+
+    func testMissingKeychainFallsBackToSignedInCLI() async throws {
         let executable = "/test/bin/agy"
-        let runner = ScriptedProcessRunner([
-            executable: ProcessResult(exitCode: 0, stdout: """
-            {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{
-              "groups":[
-                {"name":"Gemini Models","buckets":[
-                  {"id":"gemini-5h","remaining_fraction":0.39,"reset_time":"2027-01-15T12:00:00Z"},
-                  {"id":"gemini-weekly","remaining_fraction":0.84}
-                ]},
-                {"name":"Gemini 4 Argon","buckets":[
-                  {"id":"argon-weekly","window":"weekly","remaining_fraction":0.55}
-                ]},
-                {"name":"Claude and GPT models","buckets":[
-                  {"id":"3p-5h","remaining_fraction":1}
-                ]}
-              ]
-            }}}
-            """, stderr: "")
+        let cliRunner = ScriptedProcessRunner([
+            executable: ProcessResult(exitCode: 0, stdout: cliUsageJSON, stderr: "")
         ], argumentResults: [
             ["--version"]: ProcessResult(exitCode: 0, stdout: "1.5.32\n", stderr: "")
         ])
+        let keychain = ScriptedProcessRunner([
+            "/usr/bin/security": ProcessResult(exitCode: 44, stdout: "", stderr: "")
+        ])
         let provider = AntigravityProvider(
-            authStore: AntigravityAuthStore(runner: runner),
-            cliClient: AntigravityCLIClient(runner: runner, findExecutable: { executable }),
+            authStore: AntigravityAuthStore(runner: keychain),
+            cliClient: AntigravityCLIClient(runner: cliRunner, findExecutable: { executable }),
+            localClient: AntigravityLocalClient(
+                inspector: FixedProcessInspector(),
+                http: RoutedHTTPClient([:])
+            ),
             dateProvider: FixedDateProvider(value: now)
         )
 
@@ -39,31 +50,191 @@ final class AntigravityTests: XCTestCase {
         XCTAssertEqual(snapshot.windows.map(\.usedPercent), [61, 16, 45, 0])
         XCTAssertEqual(snapshot.windows.first?.resetsAt, ProviderParsing.date("2027-01-15T12:00:00Z"))
         XCTAssertNil(snapshot.windows.last?.resetsAt)
-        XCTAssertEqual(runner.recordedCalls().map(\.executable), [executable, executable])
+        XCTAssertEqual(cliRunner.recordedCalls().map(\.executable), [executable, executable])
         XCTAssertEqual(
-            runner.recordedCalls().map(\.arguments),
+            cliRunner.recordedCalls().map(\.arguments),
             [["--version"], ["--log-file", "/dev/null", "usage", "--json"]]
         )
     }
 
-    func testCLIWithoutUsageSubcommandIsLeftToTheLegacyReader() throws {
+    func testCloudQuotaTakesPrecedenceOverCLIAndKeepsPlan() async throws {
+        let executable = "/test/bin/agy"
+        let cliRunner = ScriptedProcessRunner([
+            executable: ProcessResult(exitCode: 0, stdout: cliUsageJSON, stderr: "")
+        ], argumentResults: [
+            ["--version"]: ProcessResult(exitCode: 0, stdout: "1.6.1\n", stderr: "")
+        ])
+        let http = RoutedHTTPClient([
+            prod + AntigravityUsageClient.planPath: [httpResponse(json: """
+            {"paidTier":{"id":"g1-ultra-tier"},"cloudaicompanionProject":"p"}
+            """)],
+            daily + AntigravityUsageClient.summaryPath: [httpResponse(json: completeJSON)]
+        ])
+        let provider = makeProvider(
+            http: http,
+            cli: AntigravityCLIClient(runner: cliRunner, findExecutable: { executable })
+        )
+
+        let snapshot = try await provider.fetch()
+        XCTAssertEqual(snapshot.planName, "Google AI Ultra")
+        XCTAssertEqual(snapshot.windows.count, 4)
+        XCTAssertTrue(cliRunner.recordedCalls().isEmpty)
+    }
+
+    func testDeniedCloudQuotaFallsBackToClosedCLIAndKeepsPlan() async throws {
+        let executable = "/test/bin/agy"
+        let cliRunner = ScriptedProcessRunner([
+            executable: ProcessResult(exitCode: 0, stdout: cliUsageJSON, stderr: "")
+        ], argumentResults: [
+            ["--version"]: ProcessResult(exitCode: 0, stdout: "1.6.1\n", stderr: "")
+        ])
+        let http = RoutedHTTPClient([
+            prod + AntigravityUsageClient.planPath: [httpResponse(json: """
+            {"paidTier":{"id":"g1-pro-tier"}}
+            """)],
+            prod + AntigravityUsageClient.summaryPath: [httpResponse(403)],
+            daily + AntigravityUsageClient.summaryPath: [httpResponse(403)]
+        ])
+        let provider = makeProvider(
+            http: http,
+            cli: AntigravityCLIClient(runner: cliRunner, findExecutable: { executable })
+        )
+
+        let snapshot = try await provider.fetch()
+        XCTAssertEqual(snapshot.planName, "Google AI Pro")
+        XCTAssertEqual(snapshot.windows.map(\.kind), [.session, .weekly, .argonWeekly, .claudePool])
+    }
+
+    func testExpiredKeychainFallsBackToSignedInCLI() async throws {
+        let executable = "/test/bin/agy"
+        let cliRunner = ScriptedProcessRunner([
+            executable: ProcessResult(exitCode: 0, stdout: cliUsageJSON, stderr: "")
+        ], argumentResults: [
+            ["--version"]: ProcessResult(exitCode: 0, stdout: "1.5.32\n", stderr: "")
+        ])
+        let http = RoutedHTTPClient([
+            AntigravityUsageClient.googleOAuthURL.absoluteString: [
+                httpResponse(400, json: #"{"error":"invalid_grant"}"#)
+            ]
+        ])
+        let provider = makeProvider(
+            http: http,
+            expiry: "2020-01-01T00:00:00Z",
+            cli: AntigravityCLIClient(runner: cliRunner, findExecutable: { executable })
+        )
+
+        let snapshot = try await provider.fetch()
+        XCTAssertEqual(snapshot.windows.map(\.kind), [.session, .weekly, .argonWeekly, .claudePool])
+    }
+
+    func testRateLimitedCloudQuotaDoesNotInvokeCLI() async {
+        let executable = "/test/bin/agy"
+        let cliRunner = ScriptedProcessRunner([
+            executable: ProcessResult(exitCode: 0, stdout: cliUsageJSON, stderr: "")
+        ], argumentResults: [
+            ["--version"]: ProcessResult(exitCode: 0, stdout: "1.6.1\n", stderr: "")
+        ])
+        let http = RoutedHTTPClient([
+            prod + AntigravityUsageClient.planPath: [httpResponse(json: "{}")],
+            daily + AntigravityUsageClient.summaryPath: [httpResponse(429)]
+        ])
+        let provider = makeProvider(
+            http: http,
+            cli: AntigravityCLIClient(runner: cliRunner, findExecutable: { executable })
+        )
+
+        await assertFailure(provider, kind: .rateLimited)
+        XCTAssertTrue(cliRunner.recordedCalls().isEmpty)
+    }
+
+    func testSignedOutCLIReportsAuthenticationFailureWhenKeychainIsAbsent() async {
+        let executable = "/test/bin/agy"
+        let cliRunner = ScriptedProcessRunner([
+            executable: ProcessResult(
+                exitCode: 1,
+                stdout: "",
+                stderr: "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"
+            )
+        ], argumentResults: [
+            ["--version"]: ProcessResult(exitCode: 0, stdout: "1.6.1\n", stderr: "")
+        ])
+        let keychain = ScriptedProcessRunner([
+            "/usr/bin/security": ProcessResult(exitCode: 44, stdout: "", stderr: "")
+        ])
+        let provider = AntigravityProvider(
+            authStore: AntigravityAuthStore(runner: keychain),
+            cliClient: AntigravityCLIClient(runner: cliRunner, findExecutable: { executable }),
+            localClient: AntigravityLocalClient(
+                inspector: FixedProcessInspector(),
+                http: RoutedHTTPClient([:])
+            ),
+            dateProvider: FixedDateProvider(value: now)
+        )
+
+        await assertFailure(provider, kind: .authentication)
+    }
+
+    func testTransientCLIFailurePreservesLastReadingWhenKeychainIsAbsent() async {
+        let executable = "/test/bin/agy"
+        let cliRunner = ScriptedProcessRunner([
+            executable: ProcessResult(
+                exitCode: 1,
+                stdout: "",
+                stderr: "Error: retrieving quota summary: connection refused\n"
+            )
+        ], argumentResults: [
+            ["--version"]: ProcessResult(exitCode: 0, stdout: "1.6.1\n", stderr: "")
+        ])
+        let keychain = ScriptedProcessRunner([
+            "/usr/bin/security": ProcessResult(exitCode: 44, stdout: "", stderr: "")
+        ])
+        let provider = AntigravityProvider(
+            authStore: AntigravityAuthStore(runner: keychain),
+            cliClient: AntigravityCLIClient(runner: cliRunner, findExecutable: { executable }),
+            localClient: AntigravityLocalClient(
+                inspector: FixedProcessInspector(),
+                http: RoutedHTTPClient([:])
+            ),
+            dateProvider: FixedDateProvider(value: now)
+        )
+
+        await assertFailure(provider, kind: .transient)
+    }
+
+    func testCLIWithoutUsageSubcommandIsLeftToTheLegacyReader() async {
         let executable = "/test/bin/agy"
         let runner = ScriptedProcessRunner([
             executable: ProcessResult(exitCode: 0, stdout: "1.5.9\n", stderr: "")
         ])
         let cli = AntigravityCLIClient(runner: runner, findExecutable: { executable })
 
-        XCTAssertNil(try cli.snapshot(now: now))
+        let outcome = await cli.snapshot(now: now)
+        XCTAssertEqual(outcome, .unavailable)
         XCTAssertEqual(runner.recordedCalls().map(\.arguments), [["--version"]])
     }
 
-    func testCLIRejectsFailedOrEmptyReports() {
+    func testCLIVersionCheckRequires1_5_22OrLater() {
+        for supported in ["1.5.22", "1.5.32\n", "1.6.1", "1.10.0", "2.0", "agy 1.5.32", "v1.5.22-rc.1"] {
+            XCTAssertTrue(AntigravityCLIClient.supportsUsageVersion(supported), supported)
+        }
+        for unsupported in ["1.5.21", "1.5.9", "1.5", "0.9.99", "dev", ""] {
+            XCTAssertFalse(AntigravityCLIClient.supportsUsageVersion(unsupported), unsupported)
+        }
+    }
+
+    func testCLIRejectsFailedEmptyOrModelTurnReports() {
         for report in [
             #"{"status":"ERROR","num_turns":0,"command":{"name":"usage","data":{"groups":[]}}}"#,
-            #"{"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[]}}}"#
+            #"{"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[]}}}"#,
+            #"{"status":"SUCCESS","num_turns":1,"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":0.5}]}]}}}"#
         ] {
             XCTAssertNil(AntigravityUsageMapper.cliSummary(Data(report.utf8), now: now))
         }
+
+        let withoutNumTurns = Data(#"{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":0.5}]}]}}}"#.utf8)
+        let snapshot = AntigravityUsageMapper.cliSummary(withoutNumTurns, planName: "Google AI Pro", now: now)
+        XCTAssertEqual(snapshot?.planName, "Google AI Pro")
+        XCTAssertEqual(snapshot?.windows.map(\.usedPercent), [50])
     }
 
     // MARK: - Mapper
@@ -771,6 +942,7 @@ final class AntigravityTests: XCTestCase {
         http: HTTPClient,
         files: MemoryFiles = MemoryFiles(),
         expiry: String = "2027-06-01T00:00:00Z",
+        cli: AntigravityCLIClient = AntigravityCLIClient(findExecutable: { nil }),
         local: AntigravityLocalClient = AntigravityLocalClient(
             inspector: FixedProcessInspector(),
             http: RoutedHTTPClient([:])
@@ -786,7 +958,7 @@ final class AntigravityTests: XCTestCase {
                 files: files,
                 dateProvider: date
             ),
-            cliClient: AntigravityCLIClient(findExecutable: { nil }),
+            cliClient: cli,
             client: AntigravityUsageClient(http: http),
             localClient: local,
             dateProvider: date

@@ -37,10 +37,14 @@ enum AntigravityUsageMapper {
         return snapshot(groupLists, planName: planName, now: now)
     }
 
-    static func cliSummary(_ data: Data, now: Date) -> ProviderSnapshot? {
+    static func cliSummary(
+        _ data: Data,
+        planName: String? = nil,
+        now: Date
+    ) -> ProviderSnapshot? {
         guard let root = try? ProviderParsing.object(from: data),
               ProviderParsing.string(root["status"]) == "SUCCESS",
-              ProviderParsing.double(root["num_turns"]) == 0,
+              hasNoModelTurns(root["num_turns"]),
               let command = ProviderParsing.object(root["command"]),
               ProviderParsing.string(command["name"]) == "usage",
               let report = ProviderParsing.object(command["data"])
@@ -64,8 +68,13 @@ enum AntigravityUsageMapper {
                 "buckets": buckets
             ]
         }
-        let result = snapshot([groups], planName: nil, now: now)
+        let result = snapshot([groups], planName: planName, now: now)
         return result.windows.isEmpty ? nil : result
+    }
+
+    private static func hasNoModelTurns(_ value: Any?) -> Bool {
+        guard let value, !(value is NSNull) else { return true }
+        return ProviderParsing.double(value) == 0
     }
 
     private static func snapshot(

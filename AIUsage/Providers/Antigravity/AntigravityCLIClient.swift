@@ -1,14 +1,30 @@
 import Foundation
 
+enum AntigravityCLIOutcome: Equatable, Sendable {
+    /// `agy` is not installed or is older than 1.5.22.
+    case unavailable
+    /// `agy` supports `usage` but reports that the account is not signed in.
+    case signedOut
+    case snapshot(ProviderSnapshot)
+    case failure(ProviderFailure)
+}
+
 struct AntigravityCLIClient: Sendable {
     var runner: any ProcessRunning = SystemProcessRunner()
     var findExecutable: @Sendable () -> String? = { AntigravityCLIClient.installedExecutable() }
 
-    func snapshot(now: Date) throws -> ProviderSnapshot? {
+    func snapshot(planName: String? = nil, now: Date) async -> AntigravityCLIOutcome {
+        let client = self
+        return await Task.detached(priority: .utility) {
+            client.readSnapshot(planName: planName, now: now)
+        }.value
+    }
+
+    func readSnapshot(planName: String? = nil, now: Date) -> AntigravityCLIOutcome {
         guard let executable = findExecutable(),
               supportsUsage(executable)
         else {
-            return nil
+            return .unavailable
         }
         let result: ProcessResult
         do {
@@ -19,13 +35,28 @@ struct AntigravityCLIClient: Sendable {
                 timeout: 15
             )
         } catch {
-            throw Self.unavailable
+            return .failure(Self.readFailed)
         }
-        guard result.succeeded else { throw Self.unavailable }
-        guard let snapshot = AntigravityUsageMapper.cliSummary(Data(result.stdout.utf8), now: now) else {
-            throw ProviderFailure(.invalidResponse, "Antigravity CLI returned no usable quota.")
+        guard result.succeeded else {
+            if Self.isSignedOut(stderr: result.stderr, stdout: result.stdout) {
+                return .signedOut
+            }
+            return .failure(Self.readFailed)
         }
-        return snapshot
+        if let snapshot = AntigravityUsageMapper.cliSummary(
+            Data(result.stdout.utf8),
+            planName: planName,
+            now: now
+        ) {
+            return .snapshot(snapshot)
+        }
+        if Self.isSignedOut(stderr: result.stderr, stdout: result.stdout) {
+            return .signedOut
+        }
+        return .failure(ProviderFailure(
+            .invalidResponse,
+            "Antigravity CLI returned no usable quota."
+        ))
     }
 
     private func supportsUsage(_ executable: String) -> Bool {
@@ -37,28 +68,61 @@ struct AntigravityCLIClient: Sendable {
         ), result.succeeded else {
             return false
         }
-        // Antigravity CLI added the usage subcommand in 1.5.22.
-        let version = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        return version.first?.isNumber == true &&
-            version.compare("1.5.22", options: .numeric) != .orderedAscending
+        return Self.supportsUsageVersion(result.stdout)
     }
 
-    private static let unavailable = ProviderFailure(
+    /// Antigravity CLI added the `usage` subcommand in 1.5.22.
+    static func supportsUsageVersion(_ rawOutput: String) -> Bool {
+        let tokens = rawOutput
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: \.isWhitespace)
+        for token in tokens {
+            let cleaned = (token.hasPrefix("v") || token.hasPrefix("V"))
+                ? token.dropFirst()
+                : token[...]
+            guard cleaned.first?.isNumber == true else { continue }
+            let coreEnd = cleaned.firstIndex { $0 == "-" || $0 == "+" } ?? cleaned.endIndex
+            let rawParts = cleaned[..<coreEnd].split(separator: ".")
+            let parts = rawParts.compactMap { Int($0) }
+            guard rawParts.count >= 2, parts.count == rawParts.count else { continue }
+            let version = (parts[0], parts[1], parts.count >= 3 ? parts[2] : 0)
+            return version >= (1, 5, 22)
+        }
+        return false
+    }
+
+    private static func isSignedOut(stderr: String, stdout: String) -> Bool {
+        let output = "\(stderr)\n\(stdout)".lowercased()
+        return output.contains("please sign in")
+            || output.contains("not signed in")
+            || output.contains("not logged in")
+            || output.contains("sign in to view")
+            || output.contains("run `agy login`")
+            || output.contains("run agy login")
+    }
+
+    private static let readFailed = ProviderFailure(
         .transient,
-        "Antigravity CLI couldn't read quota. Run agy usage in Terminal to check."
+        "Antigravity CLI couldn't read quota. Run `agy usage` in Terminal to check."
     )
 
     private static func installedExecutable() -> String? {
         let defaultPath = expandHome("~/.local/bin/agy")
         if isExecutable(defaultPath) { return defaultPath }
 
-        let searchPath = LoginShellEnvironment.shared.value(for: "PATH")
-            ?? ProcessInfo.processInfo.environment["PATH"] ?? ""
-        for directory in searchPath.split(separator: ":") {
-            let absolutePath = expandHome(String(directory))
-            guard absolutePath.hasPrefix("/") else { continue }
-            let candidate = URL(fileURLWithPath: absolutePath).appendingPathComponent("agy").path
-            if isExecutable(candidate) { return candidate }
+        let searchPaths = [
+            LoginShellEnvironment.shared.value(for: "PATH"),
+            ProcessInfo.processInfo.environment["PATH"]
+        ]
+        for searchPath in searchPaths {
+            guard let searchPath, !searchPath.isEmpty else { continue }
+            for directory in searchPath.split(separator: ":") {
+                let absolutePath = expandHome(String(directory))
+                guard absolutePath.hasPrefix("/") else { continue }
+                let candidate = URL(fileURLWithPath: absolutePath)
+                    .appendingPathComponent("agy").path
+                if isExecutable(candidate) { return candidate }
+            }
         }
         return nil
     }

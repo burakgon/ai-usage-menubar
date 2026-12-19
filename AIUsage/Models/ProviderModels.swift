@@ -100,7 +100,8 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
             [
                 "/Applications/Antigravity.app",
                 "~/Applications/Antigravity.app",
-                "~/Library/Application Support/Antigravity"
+                "~/Library/Application Support/Antigravity",
+                "~/.local/bin/agy"
             ]
         case .copilot:
             [

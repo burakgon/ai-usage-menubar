@@ -294,6 +294,16 @@ tool's CSRF token. The app passes its token as `--csrf_token`; `agy` hands it to
 the processes it starts as `ANTIGRAVITY_CSRF_TOKEN`. The loopback listener's
 self-signed certificate is trusted only for `127.0.0.1`.
 
+When Cloud Code and loopback both fail (for example, when the Keychain login is
+absent or expired, or when Cloud Code denies quota while Antigravity is closed)
+and Cloud Code was not rate-limited, AI Usage falls back to
+`agy --log-file /dev/null usage --json` if `agy` 1.5.22 or later is installed
+(at `~/.local/bin/agy` or in `PATH`). Only reports with `status: "SUCCESS"`,
+`command.name: "usage"`, zero model turns, and at least one usable bucket are
+accepted; any plan already learned from `loadCodeAssist` is kept. A signed-out
+CLI still reports the authentication failure, while a transient or unusable CLI
+report preserves the last reading when the Keychain login is absent.
+
 ### Z.ai
 
 AI Usage never asks for a Z.ai key. It reuses the first GLM Coding Plan key it
