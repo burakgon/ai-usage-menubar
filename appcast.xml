@@ -6,6 +6,31 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.7.0</title>
+            <pubDate>Sun, 20 Dec 2026 00:02:31 +0300</pubDate>
+            <link>https://github.com/burakgon/ai-usage-menubar</link>
+            <sparkle:version>21</sparkle:version>
+            <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.7.0
+
+This release warns you before banked usage-limit resets expire and notifies you
+when your quotas renew.
+
+- Highlight expiring banked resets in red. When a provider's next banked reset
+  enters your chosen warning window, its Resets row lights up with a red alert
+  band and warning icon so unused resets don't slip by on their last day.
+- Notify before resets expire. AI Usage sends a macOS notification once per
+  expiring reset, with a configurable lead time in Settings (`1`, `2`, `3`,
+  `5`, or `7` days before, defaulting to `1 day before`).
+- Notify when quotas renew, with separate toggles for **Weekly quota renewed**
+  (on by default) and **Session (hourly) quota renewed** (off by default).
+  Notifications fire only after a quota window that had prior usage actually
+  resets, avoiding noise on launch or idle windows.
+]]></description>
+            <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.7.0/AI-Usage.dmg" length="4877668" type="application/octet-stream" sparkle:edSignature="cdGMSH52G3khujYPbWJTXwZi9PnbiwbRSTwIYaUm8uL3LYcXcmswVdqunZ4AEYG91vmTrSXnOnTQ1X0cFrJmBw=="/>
+        </item>
+        <item>
             <title>0.6.2</title>
             <pubDate>Sat, 19 Dec 2026 22:57:41 +0300</pubDate>
             <link>https://github.com/burakgon/ai-usage-menubar</link>
@@ -141,30 +166,9 @@ their reports and contributions.
 ]]></description>
             <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.5.0/AI-Usage.dmg" length="4424106" type="application/octet-stream" sparkle:edSignature="kr+wamB5VdCGsu9a92vPPDM9lknYFsg42xNcdDULpNcYZUSfYsDN3/3OdbPFPI+P9Ce0zs55J+X1tH6vXGHACg=="/>
         </item>
-        <item>
-            <title>0.4.0</title>
-            <pubDate>Sat, 07 Nov 2026 13:04:36 +0300</pubDate>
-            <link>https://github.com/burakgon/ai-usage-menubar</link>
-            <sparkle:version>16</sparkle:version>
-            <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.4.0
-
-This release adds Kiro and lets you put your providers in your own order.
-
-- Add Kiro's monthly credits, free-trial credits, and overage spend, using the
-  sign-in Kiro or `kiro-cli` already has, or `KIRO_API_KEY`.
-- Drag the handle beside each provider in Settings to reorder them. The usage
-  panel and the menu bar follow the same order. With VoiceOver, use the Move Up
-  and Move Down actions.
-
-Thanks to whale9820 and abdullayevilkin for these contributions.
-]]></description>
-            <enclosure url="https://github.com/burakgon/ai-usage-menubar/releases/download/v0.4.0/AI-Usage.dmg" length="4381021" type="application/octet-stream" sparkle:edSignature="cciR17pp5OIljTb6qXxbjITmsnKp8PoocO5mZIzGDsvuGh/0MFzcn3Ld4Y3kIagXC/71UlflZMdY0lY9DbNJDg=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 9TIGxVPjpDCxxCIW0Ymz4BurnxyzIJ3x/MiEVA8OiUaNZ3pqv9SKsP+2siL5SFJz5e73MHp/NESjsjVcLN9WCA==
-length: 10068
+edSignature: vNu/+zEdvqJbSZ0Obe0HG8wf2DViv+EtBNMZxA45345M/zuIuoZJ1l+lGmZTckFUJw4gvWpvk5aOQ8IHpuQbDw==
+length: 10434
 -->
