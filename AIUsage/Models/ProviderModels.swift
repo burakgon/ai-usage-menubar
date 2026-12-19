@@ -210,6 +210,27 @@ enum QuotaKind: String, Codable, Hashable, Sendable {
         case .freeTrial: .freeTrial
         }
     }
+
+    /// Classifies recurring quota windows for renewal notifications so users
+    /// can opt in separately to weekly and short-window (hourly/session)
+    /// resets.
+    var renewalCategory: QuotaRenewalCategory? {
+        switch self {
+        case .weekly, .sonnet, .fable, .sparkWeekly, .claudePoolWeekly,
+             .argonWeekly:
+            .weekly
+        case .session, .sparkSession, .claudePool:
+            .session
+        case .daily, .totalUsage, .autoUsage, .apiUsage, .credits, .chat,
+             .completions, .webSearches, .freeTrial:
+            nil
+        }
+    }
+}
+
+enum QuotaRenewalCategory: Equatable, Sendable {
+    case weekly
+    case session
 }
 
 enum MenuBarMetricID: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -738,6 +759,28 @@ enum RefreshIntervalOption: String, CaseIterable, Identifiable, Sendable {
         case .thirtyMinutes: .seconds(1_800)
         case .oneHour: .seconds(3_600)
         }
+    }
+}
+
+/// How far ahead of a banked reset's expiration AI Usage warns in the panel
+/// and sends a notification.
+enum ResetWarningLeadTime: Int, CaseIterable, Codable, Identifiable, Sendable {
+    case oneDay = 1
+    case twoDays = 2
+    case threeDays = 3
+    case fiveDays = 5
+    case sevenDays = 7
+
+    static let defaultSelection: Self = .oneDay
+
+    var id: Int { rawValue }
+
+    var title: String {
+        rawValue == 1 ? "1 day before" : "\(rawValue) days before"
+    }
+
+    var interval: TimeInterval {
+        TimeInterval(rawValue) * 86_400
     }
 }
 

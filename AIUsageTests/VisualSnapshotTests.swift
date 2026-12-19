@@ -270,6 +270,43 @@ final class VisualSnapshotTests: XCTestCase {
         XCTAssertGreaterThan(size.height, 130)
     }
 
+    func testExpiringResetAlertRowStaysCompactInLightAndDark() {
+        let now = Date()
+        let snapshot = ProviderSnapshot(
+            provider: .claude,
+            planName: "Max",
+            windows: [
+                QuotaWindow(kind: .session, usedPercent: 38, resetsAt: now.addingTimeInterval(3_600)),
+                QuotaWindow(kind: .weekly, usedPercent: 64, resetsAt: now.addingTimeInterval(2 * 86_400))
+            ],
+            resets: UsageResets(
+                availableCount: 2,
+                expirations: [
+                    now.addingTimeInterval(18 * 3_600),
+                    now.addingTimeInterval(10 * 86_400)
+                ]
+            ),
+            fetchedAt: now
+        )
+        let state = ProviderState(provider: .claude, snapshot: snapshot)
+
+        for (colorScheme, reduceTransparency) in [(ColorScheme.light, false), (.dark, false), (.light, true)] {
+            let urgentSize = measuredSize(
+                of: ProviderSectionView(
+                    state: state,
+                    displayMode: .remaining,
+                    resetWarningInterval: ResetWarningLeadTime.oneDay.interval
+                )
+                .environment(\.colorScheme, colorScheme)
+                .environment(\._accessibilityReduceTransparency, reduceTransparency),
+                width: panelWidth - 20
+            )
+            XCTAssertEqual(urgentSize.width, panelWidth - 20, accuracy: 0.5)
+            XCTAssertLessThan(urgentSize.height, 190)
+            XCTAssertGreaterThan(urgentSize.height, 120)
+        }
+    }
+
     func testBillingUsagePresentationKeepsProviderSemanticsDistinct() {
         let locale = Locale(identifier: "en_US")
         let bounded = BillingUsage.boundedSpend(

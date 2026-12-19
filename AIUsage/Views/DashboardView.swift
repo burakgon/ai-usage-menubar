@@ -11,6 +11,7 @@ struct DashboardView: View {
     var checkForUpdates: @MainActor () -> Void = {}
     var openSettings: @MainActor () -> Void = {}
     var providerOrder: [ProviderID] = ProviderID.allCases
+    var resetWarningLeadTime: ResetWarningLeadTime = .defaultSelection
     var maxHeight: CGFloat?
 
     var body: some View {
@@ -20,7 +21,8 @@ struct DashboardView: View {
         DashboardContentView(
             store: store,
             usageDisplayMode: $usageDisplayMode,
-            providerOrder: providerOrder
+            providerOrder: providerOrder,
+            resetWarningLeadTime: resetWarningLeadTime
         )
         .safeAreaBar(edge: .bottom, spacing: 0) {
             GlassEffectContainer(spacing: 10) {
@@ -157,6 +159,7 @@ struct DashboardContentView: View {
     @Bindable var store: UsageStore
     @Binding var usageDisplayMode: UsageDisplayMode
     var providerOrder: [ProviderID] = ProviderID.allCases
+    var resetWarningLeadTime: ResetWarningLeadTime = .defaultSelection
 
     var body: some View {
         VStack(spacing: 8) {
@@ -185,7 +188,8 @@ struct DashboardContentView: View {
                 if let state = store.states[provider] {
                     ProviderSectionView(
                         state: state,
-                        displayMode: usageDisplayMode
+                        displayMode: usageDisplayMode,
+                        resetWarningInterval: resetWarningLeadTime.interval
                     )
                 }
             }

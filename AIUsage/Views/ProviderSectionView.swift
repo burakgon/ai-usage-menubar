@@ -4,16 +4,19 @@ import SwiftUI
 struct ProviderSectionView: View {
     let state: ProviderState
     let displayMode: UsageDisplayMode
+    let resetWarningInterval: TimeInterval
 
     @Environment(\.accessibilityReduceTransparency)
     private var reduceTransparency
 
     init(
         state: ProviderState,
-        displayMode: UsageDisplayMode = .used
+        displayMode: UsageDisplayMode = .used,
+        resetWarningInterval: TimeInterval = ResetsPresentation.expiringSoonInterval
     ) {
         self.state = state
         self.displayMode = displayMode
+        self.resetWarningInterval = resetWarningInterval
     }
 
     var body: some View {
@@ -36,7 +39,10 @@ struct ProviderSectionView: View {
                     )
                 }
                 if let resets = snapshot.resets, resets.availableCount > 0 {
-                    ResetsRow(resets: resets)
+                    ResetsRow(
+                        resets: resets,
+                        warningInterval: resetWarningInterval
+                    )
                 }
             } else if state.isRefreshing {
                 ProviderStatusRow(
@@ -285,7 +291,8 @@ struct QuotaTimingPresentation: Equatable {
 }
 
 struct ResetsPresentation: Equatable {
-    static let expiringSoonInterval: TimeInterval = 24 * 60 * 60
+    static let expiringSoonInterval: TimeInterval =
+        ResetWarningLeadTime.defaultSelection.interval
 
     let valueText: String
     let expiryText: String?
@@ -296,6 +303,7 @@ struct ResetsPresentation: Equatable {
     init(
         resets: UsageResets,
         now: Date,
+        warningInterval: TimeInterval = ResetsPresentation.expiringSoonInterval,
         locale: Locale = .current,
         timeZone: TimeZone = .current
     ) {
@@ -305,7 +313,7 @@ struct ResetsPresentation: Equatable {
         if let next = active.nextExpiration,
            let countdown = CompactCountdown.text(until: next, from: now) {
             expiryText = "next expires in \(countdown)"
-            isExpiringSoon = next.timeIntervalSince(now) <= Self.expiringSoonInterval
+            isExpiringSoon = next.timeIntervalSince(now) <= warningInterval
         } else {
             expiryText = nil
             isExpiringSoon = false
@@ -325,59 +333,114 @@ struct ResetsPresentation: Equatable {
         }
         helpText = (["Banked usage-limit resets. Redeem them in the provider's app."]
             + details).joined(separator: "\n")
-        accessibilityValue = ([valueText] + details).joined(separator: ", ")
+        let urgency = isExpiringSoon ? ["Expiring soon"] : []
+        accessibilityValue = ([valueText] + urgency + details).joined(separator: ", ")
     }
 }
 
 private struct ResetsRow: View {
     let resets: UsageResets
+    let warningInterval: TimeInterval
+
+    @Environment(\.accessibilityReduceTransparency)
+    private var reduceTransparency
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let presentation = ResetsPresentation(
                 resets: resets,
-                now: context.date
+                now: context.date,
+                warningInterval: warningInterval
             )
 
-            HStack(spacing: 7) {
-                Image(systemName: "arrow.counterclockwise")
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.tertiary)
-                    .frame(width: 14, height: 14)
-
-                Text("Resets")
-                    .foregroundStyle(.secondary)
-
-                Spacer(minLength: 8)
-
-                HStack(spacing: 4) {
-                    Text(presentation.valueText)
-                        .fontWeight(.medium)
-                    if let expiry = presentation.expiryText {
-                        Text("·")
-                            .foregroundStyle(.tertiary)
-                        Text(expiry)
-                            .foregroundStyle(
-                                presentation.isExpiringSoon
-                                    ? AnyShapeStyle(UsagePalette.warning)
-                                    : AnyShapeStyle(.secondary)
+            if presentation.isExpiringSoon {
+                rowContent(presentation)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .background(
+                        UsagePalette.critical.opacity(
+                            reduceTransparency ? 0.22 : 0.14
+                        ),
+                        in: .rect(cornerRadius: 10)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(
+                                UsagePalette.critical.opacity(0.45),
+                                lineWidth: 0.75
                             )
-                    }
-                }
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                    )
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
+                    .contentShape(Rectangle())
+                    .help(presentation.helpText)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Usage limit resets")
+                    .accessibilityValue(presentation.accessibilityValue)
+            } else {
+                rowContent(presentation)
+                    .frame(maxWidth: .infinity, minHeight: 24)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
+                    .contentShape(Rectangle())
+                    .help(presentation.helpText)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Usage limit resets")
+                    .accessibilityValue(presentation.accessibilityValue)
             }
-            .font(.caption)
-            .frame(maxWidth: .infinity, minHeight: 24)
-            .padding(.horizontal, 14)
-            .padding(.bottom, 8)
-            .contentShape(Rectangle())
-            .help(presentation.helpText)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Usage limit resets")
-            .accessibilityValue(presentation.accessibilityValue)
         }
+    }
+
+    private func rowContent(_ presentation: ResetsPresentation) -> some View {
+        let urgent = presentation.isExpiringSoon
+        return HStack(spacing: 7) {
+            Image(
+                systemName: urgent
+                    ? "exclamationmark.circle.fill"
+                    : "arrow.counterclockwise"
+            )
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(
+                urgent ? AnyShapeStyle(UsagePalette.critical) : AnyShapeStyle(.tertiary)
+            )
+            .frame(width: 14, height: 14)
+
+            Text("Resets")
+                .fontWeight(urgent ? .semibold : .regular)
+                .foregroundStyle(
+                    urgent ? AnyShapeStyle(UsagePalette.critical) : AnyShapeStyle(.secondary)
+                )
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 4) {
+                Text(presentation.valueText)
+                    .fontWeight(urgent ? .semibold : .medium)
+                    .foregroundStyle(
+                        urgent ? AnyShapeStyle(UsagePalette.critical) : AnyShapeStyle(.primary)
+                    )
+                if let expiry = presentation.expiryText {
+                    Text("·")
+                        .foregroundStyle(
+                            urgent
+                                ? AnyShapeStyle(UsagePalette.critical.opacity(0.65))
+                                : AnyShapeStyle(.tertiary)
+                        )
+                    Text(expiry)
+                        .fontWeight(urgent ? .medium : .regular)
+                        .foregroundStyle(
+                            urgent
+                                ? AnyShapeStyle(UsagePalette.critical)
+                                : AnyShapeStyle(.secondary)
+                        )
+                }
+            }
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+        }
+        .font(.caption)
     }
 }
 

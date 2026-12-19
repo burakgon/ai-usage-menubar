@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Bindable var launchAtLogin: LaunchAtLoginController
     @Bindable var updateController: UpdateController
     var sharing: UsageSharingController?
+    var notifications: UsageNotificationController?
     var showDashboard: @MainActor () -> Void = {}
 
     @State private var rowFrames: [ProviderID: CGRect] = [:]
@@ -27,9 +28,19 @@ struct SettingsView: View {
             store.setTrackedProviders(preferences.trackedProviderIDs)
             store.setRefreshInterval(preferences.refreshInterval)
             launchAtLogin.synchronize()
+            notifications?.refreshAuthorizationStatus()
         }
         .onChange(of: preferences.refreshInterval) { _, interval in
             store.setRefreshInterval(interval)
+        }
+        .onChange(of: preferences.isExpiringResetNotificationEnabled) { _, enabled in
+            if enabled { notifications?.requestAuthorizationIfNeeded() }
+        }
+        .onChange(of: preferences.isWeeklyQuotaRenewalNotificationEnabled) { _, enabled in
+            if enabled { notifications?.requestAuthorizationIfNeeded() }
+        }
+        .onChange(of: preferences.isSessionQuotaRenewalNotificationEnabled) { _, enabled in
+            if enabled { notifications?.requestAuthorizationIfNeeded() }
         }
     }
 
@@ -97,7 +108,7 @@ struct SettingsView: View {
         }
     }
 
-    static let providerRowsMaxHeight: CGFloat = 440
+    static let providerRowsMaxHeight: CGFloat = 360
 
     private func providerRowsContent(
         _ descriptors: [ProviderDescriptor]
@@ -279,6 +290,67 @@ struct SettingsView: View {
                         sharingDetail
                     }
                 }
+
+                GridRow(alignment: .top) {
+                    Text("Notifications")
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 10) {
+                            Toggle(
+                                "Expiring resets",
+                                isOn: $preferences.isExpiringResetNotificationEnabled
+                            )
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .fixedSize()
+                            .help("Notify before banked usage-limit resets expire.")
+
+                            Picker(
+                                "Reset warning lead time",
+                                selection: $preferences.resetWarningLeadTime
+                            ) {
+                                ForEach(ResetWarningLeadTime.allCases) { option in
+                                    Text(option.title)
+                                        .tag(option)
+                                }
+                            }
+                            .labelsHidden()
+                            .controlSize(.small)
+                            .frame(width: 128, alignment: .leading)
+                            .help("Warn this far ahead of an expiring reset in the panel and with a notification.")
+                        }
+
+                        Toggle(
+                            "Weekly quota renewed",
+                            isOn: $preferences.isWeeklyQuotaRenewalNotificationEnabled
+                        )
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .help("Notify when a weekly quota window resets after use.")
+
+                        Toggle(
+                            "Session (hourly) quota renewed",
+                            isOn: $preferences.isSessionQuotaRenewalNotificationEnabled
+                        )
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .help("Notify when a short session quota window resets after use.")
+
+                        if notifications?.isDenied == true,
+                           preferences.hasAnyNotificationEnabled {
+                            HStack(spacing: 8) {
+                                Text("Notifications are off in System Settings")
+                                    .foregroundStyle(.orange)
+                                Button("Open Settings") {
+                                    Self.openNotificationSettings()
+                                }
+                                .buttonStyle(.link)
+                            }
+                            .font(.caption)
+                        }
+                    }
+                }
             }
             .padding(.leading, 12)
         }
@@ -318,6 +390,14 @@ struct SettingsView: View {
             if FileManager.default.fileExists(atPath: folder.path) {
                 NSWorkspace.shared.open(folder)
             }
+        }
+    }
+
+    private static func openNotificationSettings() {
+        if let url = URL(
+            string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+        ) {
+            NSWorkspace.shared.open(url)
         }
     }
 
