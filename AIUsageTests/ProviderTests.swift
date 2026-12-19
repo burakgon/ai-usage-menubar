@@ -59,6 +59,9 @@ final class ProviderTests: XCTestCase {
 
         let waiting = await failure(of: provider)
         XCTAssertEqual(waiting, ClaudeProvider.waitingForRenewal)
+        XCTAssertTrue(waiting?.preservesLastGood == true)
+        XCTAssertTrue(waiting?.message.contains("desktop app") == true)
+        XCTAssertTrue(waiting?.message.contains("Terminal") == true)
         let requestsWhileWaiting = await http.capturedRequests()
         XCTAssertTrue(requestsWhileWaiting.isEmpty)
 

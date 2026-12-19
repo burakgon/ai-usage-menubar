@@ -21,12 +21,15 @@ actor ClaudeProvider: UsageProvider {
     /// answers a polled grants read with `429`.
     static let resetGrantsInterval: TimeInterval = 60 * 60
 
-    /// Claude Code owns its login and renews it. Renewing it here would retire
-    /// the refresh token Claude Code holds and log it out, so an expired login
-    /// waits for Claude Code; the card keeps its last reading meanwhile.
+    /// Claude Code owns its CLI login and renews it. Renewing it here would
+    /// retire the refresh token Claude Code holds and log it out, so an
+    /// expired login waits for the terminal CLI; the card keeps its last
+    /// reading meanwhile. Claude Code sessions in the Claude desktop app do
+    /// not write `Claude Code-credentials`, so the note tells desktop users to
+    /// run `claude` in Terminal.
     static let waitingForRenewal = ProviderFailure(
         .transient,
-        "Waiting for Claude Code to renew its login. Run `claude` if this lasts."
+        "Claude login expired. The desktop app doesn't renew it — run `claude` in Terminal."
     )
 
     /// Claude Code renews a login with its refresh token. A login without one

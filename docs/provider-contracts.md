@@ -74,9 +74,12 @@ AI Usage never renews Claude's login. Renewing rotates the refresh token, which
 retires the one Claude Code holds and logs Claude Code out, so the login is
 left to Claude Code. Past `expiresAt` (epoch milliseconds) the token is not
 sent, and a usage `401` or `403` turns the login down: the card keeps its last
-reading and says it is waiting for Claude Code to renew the login. A login
-that was turned down is sent again only after the same 15 minutes, and a new
-login in the Keychain or the credentials file is read at once. A login without
+reading and notes that the desktop app doesn't renew the login and to run
+`claude` in Terminal. Only a terminal `claude` CLI request renews the
+`Claude Code-credentials` Keychain item (Claude Code sessions in the Claude
+desktop app and local-only checks such as `claude auth status` do not update
+it). A login that was turned down is sent again only after the same 15 minutes,
+and a new login in the Keychain or the credentials file is read at once. A login without
 a refresh token can't be renewed, so once it expires the card asks you to log
 in again. The last reading and the `429` backoff belong to the login in use:
 an expired or turned-down copy in another source doesn't restart them, and
