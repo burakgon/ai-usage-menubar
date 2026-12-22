@@ -12,6 +12,7 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
     case zai
     case commandCode
     case tokenHarbor
+    case vibe
 
     var id: Self { self }
 
@@ -28,6 +29,7 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .zai: "Z.ai"
         case .commandCode: "Command Code"
         case .tokenHarbor: "Token Harbor"
+        case .vibe: "Mistral Vibe"
         }
     }
 
@@ -44,6 +46,7 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .zai: "ProviderZAI"
         case .commandCode: "ProviderCommandCode"
         case .tokenHarbor: "ProviderTokenHarbor"
+        case .vibe: "ProviderVibe"
         }
     }
 
@@ -81,6 +84,7 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         // count as Command Code, and the other two always come with it.
         case .commandCode: ["commandcode", "command-code"]
         case .tokenHarbor: []
+        case .vibe: ["vibe"]
         }
     }
 
@@ -132,6 +136,8 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
             ["~/.commandcode"]
         case .tokenHarbor:
             []
+        case .vibe:
+            ["~/.vibe"]
         }
     }
 
@@ -141,6 +147,7 @@ enum ProviderID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .copilot, .kiro: .credits
         case .claude, .codex, .antigravity, .devin, .grok, .zai, .commandCode,
              .tokenHarbor: .weekly
+        case .vibe: .monthly
         }
     }
 }
@@ -164,6 +171,7 @@ enum QuotaKind: String, Codable, Hashable, Sendable {
     case argonWeekly
     case webSearches
     case freeTrial
+    case monthly
 
     var title: String {
         switch self {
@@ -185,6 +193,7 @@ enum QuotaKind: String, Codable, Hashable, Sendable {
         case .argonWeekly: "Argon Weekly"
         case .webSearches: "Web Searches"
         case .freeTrial: "Free Trial"
+        case .monthly: "Monthly"
         }
     }
 
@@ -208,6 +217,7 @@ enum QuotaKind: String, Codable, Hashable, Sendable {
         case .argonWeekly: .argonWeekly
         case .webSearches: .webSearches
         case .freeTrial: .freeTrial
+        case .monthly: .monthly
         }
     }
 
@@ -222,7 +232,7 @@ enum QuotaKind: String, Codable, Hashable, Sendable {
         case .session, .sparkSession, .claudePool:
             .session
         case .daily, .totalUsage, .autoUsage, .apiUsage, .credits, .chat,
-             .completions, .webSearches, .freeTrial:
+             .completions, .webSearches, .freeTrial, .monthly:
             nil
         }
     }
@@ -254,6 +264,7 @@ enum MenuBarMetricID: String, CaseIterable, Codable, Identifiable, Sendable {
     case extraUsage
     case credits
     case resets
+    case monthly
 
     var id: Self { self }
 
@@ -279,6 +290,7 @@ enum MenuBarMetricID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .extraUsage: "Extra Usage"
         case .credits: "Credits"
         case .resets: "Resets"
+        case .monthly: "Monthly"
         }
     }
 
@@ -304,6 +316,7 @@ enum MenuBarMetricID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .extraUsage: "dollarsign.circle"
         case .credits: "creditcard"
         case .resets: "arrow.counterclockwise"
+        case .monthly: "calendar.circle"
         }
     }
 
@@ -329,6 +342,7 @@ enum MenuBarMetricID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .extraUsage: "E"
         case .credits: "C"
         case .resets: "R"
+        case .monthly: "M"
         }
     }
 
@@ -353,6 +367,7 @@ enum MenuBarMetricID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .freeTrial: .freeTrial
         case .credits: .credits
         case .extraUsage, .resets: nil
+        case .monthly: .monthly
         }
     }
 }

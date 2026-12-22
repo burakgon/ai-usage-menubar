@@ -176,6 +176,9 @@ final class AppPreferences {
             if defaults.object(forKey: Key.tokenHarborProviderAdded) == nil {
                 initialTrackedProviders.insert(.tokenHarbor)
             }
+            if defaults.object(forKey: Key.vibeProviderAdded) == nil {
+                initialTrackedProviders.insert(.vibe)
+            }
         }
         trackedProviderIDs = initialTrackedProviders
         // Property observers do not run in an initializer.
@@ -188,6 +191,7 @@ final class AppPreferences {
         defaults.set(true, forKey: Key.kiroProviderAdded)
         defaults.set(true, forKey: Key.commandCodeProviderAdded)
         defaults.set(true, forKey: Key.tokenHarborProviderAdded)
+        defaults.set(true, forKey: Key.vibeProviderAdded)
 
         let storedVisibleProviders = Self.decode(
             [ProviderID].self,
@@ -624,6 +628,7 @@ final class AppPreferences {
         static let kiroProviderAdded = "kiroProviderAdded.v1"
         static let commandCodeProviderAdded = "commandCodeProviderAdded.v1"
         static let tokenHarborProviderAdded = "tokenHarborProviderAdded.v1"
+        static let vibeProviderAdded = "vibeProviderAdded.v1"
         static let seededProvidersRestored = "seededProvidersRestored.v1"
         static let menuBarSelection = "menuBarSelection"
         static let menuBarWindow = "menuBarWindow"

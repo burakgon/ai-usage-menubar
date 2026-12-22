@@ -95,7 +95,7 @@ This is schema 1. Dates are ISO 8601 in UTC, without fractions:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | string | `claude`, `codex`, `cursor`, `antigravity`, `copilot`, `devin`, `grok`, `kiro`, `zai`, `commandcode` or `tokenharbor`. More can appear: show one you don't know by its `name`. |
+| `id` | string | `claude`, `codex`, `cursor`, `antigravity`, `copilot`, `devin`, `grok`, `kiro`, `zai`, `commandcode`, `tokenharbor` or `vibe`. More can appear: show one you don't know by its `name`. |
 | `name` | string | The name the panel shows, such as `"Claude Code"`. |
 | `plan` | string or null | As the provider names it, such as `"Max 20x"`. |
 | `status` | string | `ok`; `stale` (a refresh failed, these are the last values); `error` (no reading); `loading` (not read yet). |
@@ -110,7 +110,7 @@ This is schema 1. Dates are ISO 8601 in UTC, without fractions:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | string | `session`, `weekly`, `daily`, `sonnet`, `fable`, `sparkSession`, `sparkWeekly`, `totalUsage`, `autoUsage`, `apiUsage`, `credits`, `chat`, `completions`, `claudePool`, `claudePoolWeekly`, `argonWeekly`, `webSearches` or `freeTrial`. More can appear: show one you don't know by its `title`. |
+| `id` | string | `session`, `weekly`, `daily`, `sonnet`, `fable`, `sparkSession`, `sparkWeekly`, `totalUsage`, `autoUsage`, `apiUsage`, `credits`, `chat`, `completions`, `claudePool`, `claudePoolWeekly`, `argonWeekly`, `webSearches`, `freeTrial` or `monthly`. More can appear: show one you don't know by its `title`. |
 | `title` | string | The name the panel shows, such as `"Weekly"`. |
 | `usedPercent` | number | As the provider reports it. It can fall outside 0–100. |
 | `leftPercent` | number | `100 - usedPercent`, kept within 0–100. |

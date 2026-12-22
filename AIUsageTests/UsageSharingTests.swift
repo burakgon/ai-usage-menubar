@@ -120,7 +120,7 @@ final class UsageShareDocumentTests: XCTestCase {
             makeContent(states, now: t0).providers.map(\.id),
             [
                 "claude", "codex", "cursor", "antigravity", "copilot", "devin", "grok", "kiro",
-                "zai", "commandcode", "tokenharbor"
+                "zai", "commandcode", "tokenharbor", "vibe"
             ]
         )
     }

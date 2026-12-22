@@ -64,7 +64,8 @@ final class UsageStore {
             KiroProvider(),
             ZAIProvider(),
             CommandCodeProvider(),
-            TokenHarborProvider()
+            TokenHarborProvider(),
+            VibeProvider()
         ],
         availabilityChecker: any ProviderAvailabilityChecking =
             SystemProviderAvailabilityChecker(),
