@@ -312,6 +312,7 @@ extension UsageShareDocument.Content {
         case .zai: "zai"
         case .commandCode: "commandcode"
         case .tokenHarbor: "tokenharbor"
+        case .vibe: "vibe"
         }
     }
 
@@ -335,6 +336,7 @@ extension UsageShareDocument.Content {
         case .argonWeekly: "argonWeekly"
         case .webSearches: "webSearches"
         case .freeTrial: "freeTrial"
+        case .monthly: "monthly"
         }
     }
 

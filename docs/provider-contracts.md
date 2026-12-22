@@ -176,6 +176,7 @@ causes at most one refresh and one retry.
 | Z.ai | `ZAI_API_KEY`, Claude Code `settings.json` pointed at Z.ai, then OpenCode `auth.json` | `GET /api/monitor/usage/quota/limit` on `api.z.ai` or `open.bigmodel.cn` | Session, Weekly, Web Searches |
 | Command Code | `COMMAND_CODE_API_KEY`, then `~/.commandcode/auth.json` | `api.commandcode.ai` `/alpha/whoami` and `/alpha/billing/credits`, the CLI's `/usage` endpoints | Session (five-hour), Weekly |
 | Token Harbor | `TOKENHARBOR_API_KEY`, `~/.tokenharbor/config.json`, then Claude Code `settings.json` pointed at Token Harbor | `GET https://tokenharbor.ai/api/cli/free-tier` (documented) | Weekly |
+| Mistral Vibe | `MISTRAL_API_KEY`, then `$VIBE_HOME/.env` (default `~/.vibe/.env`), then the `ai.mistral.vibe` Keychain item (legacy service `vibe`) | `api.mistral.ai` `/v1/billing/subscription` and `/v1/billing/budget`, the endpoints Vibe's own app server reads | Monthly |
 
 Cursor, Antigravity, and Grok refresh expiring access tokens using the refresh
 credential already stored by the corresponding tool. Kiro does the same, but
@@ -346,6 +347,36 @@ key is sent only to the documented allowance endpoint
 `plan_used_pct`, otherwise the free models' `used_pct`, from
 `period_started_at` to `reset_at`. A `403` with `email_verification_required`
 asks to verify the account's email.
+
+### Mistral Vibe
+
+Vibe keeps its Mistral API key in the same places its own credential
+resolution reads, and AI Usage follows that order: `MISTRAL_API_KEY` in the
+environment, then the `MISTRAL_API_KEY` line of `$VIBE_HOME/.env` (`VIBE_HOME`
+defaults to `~/.vibe`), then the macOS Keychain item of service
+`ai.mistral.vibe` (legacy service `vibe`). The key is sent only to Mistral's
+own API host, defaulting to `https://api.mistral.ai/v1` like Vibe's default
+provider; a custom `api_base` in Vibe's config is not read.
+
+The usage contract is the one Vibe's own app server reads for its plan
+footer: `GET /v1/billing/subscription` returns `plan_name` and
+`vibe_payg_enabled`, and `GET /v1/billing/budget` returns `vibe_budget` with
+`usage_percentage`, `initial_budget`, `reset_at`, and `payg_enabled`. The
+budget becomes the Monthly window: `usage_percentage` as reported (bounded to
+0...100), `reset_at` as the reset, and the window start counted back one
+calendar month in UTC. A null `vibe_budget` (a plan without a Vibe Code
+allowance) shows the plan name and no window.
+
+A `401` on either endpoint, or a `403` on the subscription endpoint, asks to
+run `vibe --setup` again, like every other provider. A `403` on the budget
+endpoint is a member without the `see_org_inference_usage` permission, not a
+rejected login, so it shows the plan and no window rather than a failure;
+Vibe's own reader treats it the same way. These endpoints are not
+documented publicly; fixture tests protect the currently known behavior.
+
+Only API-key sign-ins are read. A Vibe signed in through the browser OIDC
+flow holds no API key, so its card shows the same sign-in prompt as a
+logged-out Vibe until OIDC tokens are supported.
 
 OpenCode is intentionally not included: its current limits require scanning
 local usage databases and are machine-local estimates, which conflicts with

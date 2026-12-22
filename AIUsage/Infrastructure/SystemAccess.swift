@@ -30,8 +30,10 @@ final class LoginShellEnvironment: @unchecked Sendable {
         "CODEX_HOME",
         "COMMAND_CODE_API_KEY",
         "KIRO_API_KEY",
+        "MISTRAL_API_KEY",
         "PATH",
         "TOKENHARBOR_API_KEY",
+        "VIBE_HOME",
         "ZAI_API_KEY"
     ]
     private static let beginMarker = "__AIUSAGE_ENV_BEGIN__"

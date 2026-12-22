@@ -454,7 +454,7 @@ final class AppPreferencesTests: XCTestCase {
             firstUpdatedRun.trackedProviderIDs,
             [
                 .claude, .cursor, .antigravity, .copilot, .devin, .grok, .kiro, .zai,
-                .commandCode, .tokenHarbor
+                .commandCode, .tokenHarbor, .vibe
             ]
         )
 
@@ -502,7 +502,7 @@ final class AppPreferencesTests: XCTestCase {
         }
         XCTAssertEqual(
             AppPreferences(defaults: defaults).trackedProviderIDs,
-            [.claude, .codex, .kiro, .zai, .commandCode, .tokenHarbor]
+            [.claude, .codex, .kiro, .zai, .commandCode, .tokenHarbor, .vibe]
         )
     }
 
@@ -519,7 +519,7 @@ final class AppPreferencesTests: XCTestCase {
         let restored = AppPreferences(defaults: defaults)
         XCTAssertEqual(
             restored.trackedProviderIDs,
-            [.claude, .codex, .antigravity, .kiro, .zai, .commandCode, .tokenHarbor]
+            [.claude, .codex, .antigravity, .kiro, .zai, .commandCode, .tokenHarbor, .vibe]
         )
 
         restored.setTracking(false, for: .zai)
@@ -540,7 +540,7 @@ final class AppPreferencesTests: XCTestCase {
         let updated = AppPreferences(defaults: defaults)
         XCTAssertEqual(
             updated.trackedProviderIDs,
-            [.claude, .codex, .kiro, .commandCode, .tokenHarbor]
+            [.claude, .codex, .kiro, .commandCode, .tokenHarbor, .vibe]
         )
 
         updated.setTracking(false, for: .kiro)
@@ -562,13 +562,37 @@ final class AppPreferencesTests: XCTestCase {
         let updated = AppPreferences(defaults: defaults)
         XCTAssertEqual(
             updated.trackedProviderIDs,
-            [.claude, .codex, .commandCode, .tokenHarbor]
+            [.claude, .codex, .commandCode, .tokenHarbor, .vibe]
         )
 
         updated.setTracking(false, for: .tokenHarbor)
         let later = AppPreferences(defaults: defaults)
         XCTAssertFalse(later.isTracking(.tokenHarbor))
         XCTAssertTrue(later.isTracking(.commandCode))
+    }
+
+    @MainActor
+    func testVibeIsSeededOnceForExistingInstallations() throws {
+        // An installation where every earlier seed ran and was saved.
+        defaults.set(
+            try JSONEncoder().encode([ProviderID.claude, .codex]),
+            forKey: "trackedProviderIDs.v1"
+        )
+        defaults.set(true, forKey: "openUsageProvidersAdded.v1")
+        defaults.set(true, forKey: "seededProvidersRestored.v1")
+        defaults.set(true, forKey: "zaiProviderAdded.v1")
+        defaults.set(true, forKey: "kiroProviderAdded.v1")
+        defaults.set(true, forKey: "commandCodeProviderAdded.v1")
+        defaults.set(true, forKey: "tokenHarborProviderAdded.v1")
+
+        let updated = AppPreferences(defaults: defaults)
+        XCTAssertEqual(
+            updated.trackedProviderIDs,
+            [.claude, .codex, .vibe]
+        )
+
+        updated.setTracking(false, for: .vibe)
+        XCTAssertFalse(AppPreferences(defaults: defaults).isTracking(.vibe))
     }
 
     @MainActor

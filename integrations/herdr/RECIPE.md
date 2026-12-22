@@ -241,8 +241,8 @@ with seven limit lines fit, and more scroll. Text is 13px unless noted.
   - The program icons are Herdr's own, in `icons/`. Claude, codex,
     antigravity and kiro are drawn as images. Cursor, copilot and grok are
     one color and tinted `foreground`.
-  - Tools without an icon (devin, zai, commandcode, tokenharbor) get their
-    initial in semibold `muted`, on a `hover` tile with a 4px radius.
+  - Tools without an icon (devin, zai, commandcode, tokenharbor, vibe) get
+    their initial in semibold `muted`, on a `hover` tile with a 4px radius.
 
 ## Watch out
 

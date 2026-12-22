@@ -604,6 +604,14 @@ final class VisualSnapshotTests: XCTestCase {
                     QuotaWindow(kind: .weekly, usedPercent: 64, resetsAt: nil)
                 ],
                 fetchedAt: now
+            ),
+            .vibe: ProviderSnapshot(
+                provider: .vibe,
+                planName: "Pro",
+                windows: [
+                    QuotaWindow(kind: .monthly, usedPercent: 42, resetsAt: nil)
+                ],
+                fetchedAt: now
             )
         ]
         let providers = ProviderID.allCases.compactMap { provider in
