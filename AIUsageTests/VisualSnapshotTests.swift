@@ -45,6 +45,20 @@ final class VisualSnapshotTests: XCTestCase {
         }
     }
 
+    func testGlassPaletteMaintainsTwoTierHierarchyInLightAndDark() {
+        for scheme in [ColorScheme.light, .dark] {
+            var env = EnvironmentValues()
+            env.colorScheme = scheme
+
+            let card = UsagePalette.cardGlassTint(for: scheme).resolve(in: env)
+            let control = UsagePalette.floatingControlGlassTint(for: scheme)
+                .resolve(in: env)
+
+            XCTAssertGreaterThan(card.opacity, 0)
+            XCTAssertGreaterThan(control.opacity, card.opacity)
+        }
+    }
+
     func testRefreshFeedbackStaysInsideTheFooterButton() {
         let idleSize = measuredSize(
             of: RefreshButtonLabel(isRefreshing: false),

@@ -14,26 +14,35 @@ struct DashboardView: View {
     var resetWarningLeadTime: ResetWarningLeadTime = .defaultSelection
     var maxHeight: CGFloat?
 
+    @Environment(\.colorScheme)
+    private var colorScheme
+
+    @Environment(\.accessibilityReduceTransparency)
+    private var reduceTransparency
+
     var body: some View {
-        // Keep the container on the footer only. One spanning the scroll view
-        // lets the provider cards' glass escape the scroll clip and draw over
-        // the header and footer.
+        // Clamp size before attaching top/bottom overlays so the header and
+        // footer stay pinned to the visible popover viewport.
         DashboardContentView(
             store: store,
-            usageDisplayMode: $usageDisplayMode,
+            usageDisplayMode: usageDisplayMode,
             providerOrder: providerOrder,
             resetWarningLeadTime: resetWarningLeadTime
         )
-        .safeAreaBar(edge: .bottom, spacing: 0) {
-            GlassEffectContainer(spacing: 10) {
-                footer
-            }
-        }
         .frame(width: 392)
         // Size to the provider list and scroll only once it would outgrow
         // the space the screen leaves for the panel.
         .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
+        .clipped()
+        .overlay(alignment: .top) {
+            header
+                .accessibilitySortPriority(2)
+        }
+        .overlay(alignment: .bottom) {
+            footer
+                .accessibilitySortPriority(0)
+        }
         .onAppear {
             store.setRefreshInterval(refreshInterval)
             store.start()
@@ -44,11 +53,30 @@ struct DashboardView: View {
         }
     }
 
+    private var header: some View {
+        HStack {
+            Text("AI Usage")
+                .font(.headline.weight(.semibold))
+                .padding(.leading, 4)
+                .allowsHitTesting(false)
+
+            Spacer()
+
+            UsageDisplayModeControl(selection: $usageDisplayMode)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+    }
+
     private var footer: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 6) {
+        let controlTint = UsagePalette.floatingControlGlassTint(
+            for: colorScheme
+        )
+
+        return HStack(spacing: 8) {
+            HStack(spacing: 5) {
                 Image(systemName: freshnessSymbol)
-                    .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(freshnessTint)
 
                 Group {
@@ -63,60 +91,84 @@ struct DashboardView: View {
                         Text("Waiting to refresh")
                     }
                 }
+                .monospacedDigit()
             }
             .font(.caption.weight(.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(
+                freshnessHasFailed
+                    ? AnyShapeStyle(UsagePalette.warning)
+                    : AnyShapeStyle(.secondary)
+            )
             .lineLimit(1)
+            .padding(.leading, 4)
+            .allowsHitTesting(false)
 
-            Spacer()
+            Spacer(minLength: 8)
 
-            if let version = availableUpdateVersion {
-                Button(action: checkForUpdates) {
-                    Label("Update", systemImage: "arrow.down.circle.fill")
-                        .foregroundStyle(.white)
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    if let version = availableUpdateVersion {
+                        Button(action: checkForUpdates) {
+                            Label("Update", systemImage: "arrow.down.circle.fill")
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(UsagePalette.accent)
+                        .controlSize(.small)
+                        .disabled(isCheckingForUpdates)
+                        .help("Update AI Usage to \(version)")
+                    }
+
+                    HStack(spacing: 0) {
+                        Button {
+                            store.refreshNow()
+                        } label: {
+                            RefreshButtonLabel(isRefreshing: isRefreshing)
+                        }
+                        .help(isRefreshing ? "Refreshing usage" : "Refresh now")
+                        .disabled(isRefreshing)
+
+                        Button(action: openSettings) {
+                            SettingsButtonLabel()
+                        }
+                        .help("Settings")
+                        .accessibilityLabel("Settings")
+                        .accessibilityHint("Shows settings in the menu bar panel")
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 2)
+                    .frame(height: 30)
+                    .glassEffect(
+                        reduceTransparency
+                            ? .regular
+                            : .regular.tint(controlTint),
+                        in: .capsule
+                    )
                 }
-                .buttonStyle(.glassProminent)
-                .tint(UsagePalette.accent)
-                .controlSize(.small)
-                .disabled(isCheckingForUpdates)
-                .help("Update AI Usage to \(version)")
             }
-
-            HStack(spacing: 0) {
-                Button {
-                    store.refreshNow()
-                } label: {
-                    RefreshButtonLabel(isRefreshing: isRefreshing)
-                }
-                .help(isRefreshing ? "Refreshing usage" : "Refresh now")
-                .disabled(isRefreshing)
-
-                Button(action: openSettings) {
-                    SettingsButtonLabel()
-                }
-                .help("Settings")
-                .accessibilityLabel("Settings")
-                .accessibilityHint("Shows settings in the menu bar panel")
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular, in: .capsule)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 8)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: .rect(cornerRadius: 16))
-        .padding(.horizontal, 10)
-        .padding(.top, 4)
-        .padding(.bottom, 7)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 9)
+    }
+
+    private var freshnessHasFailed: Bool {
+        store.lastSuccessfulRefreshAt == nil && store.lastAttemptAt != nil
     }
 
     private var freshnessSymbol: String {
-        store.lastSuccessfulRefreshAt == nil ? "clock" : "checkmark.circle.fill"
+        if store.lastSuccessfulRefreshAt != nil {
+            return "checkmark.circle.fill"
+        }
+        return store.lastAttemptAt != nil
+            ? "exclamationmark.triangle.fill"
+            : "clock"
     }
 
     private var freshnessTint: Color {
-        store.lastSuccessfulRefreshAt == nil ? .secondary : UsagePalette.success
+        if store.lastSuccessfulRefreshAt != nil {
+            return UsagePalette.success
+        }
+        return store.lastAttemptAt != nil ? UsagePalette.warning : .secondary
     }
 
     private var isRefreshing: Bool {
@@ -155,19 +207,68 @@ struct RefreshButtonLabel: View {
     }
 }
 
+private struct UsageDisplayModeControl: View {
+    @Binding var selection: UsageDisplayMode
+
+    @Environment(\.colorScheme)
+    private var colorScheme
+
+    @Environment(\.accessibilityReduceTransparency)
+    private var reduceTransparency
+
+    var body: some View {
+        let controlTint = UsagePalette.floatingControlGlassTint(
+            for: colorScheme
+        )
+
+        HStack(spacing: 2) {
+            ForEach(UsageDisplayMode.allCases) { mode in
+                let isSelected = selection == mode
+                Button {
+                    selection = mode
+                } label: {
+                    Text(mode.title)
+                        .font(.caption.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(
+                            isSelected
+                                ? AnyShapeStyle(Color.white)
+                                : AnyShapeStyle(.primary.opacity(0.82))
+                        )
+                        .frame(width: 50, height: 20)
+                        .background(
+                            isSelected
+                                ? AnyShapeStyle(UsagePalette.accent)
+                                : AnyShapeStyle(.clear),
+                            in: .capsule
+                        )
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .glassEffect(
+            reduceTransparency ? .regular : .regular.tint(controlTint),
+            in: .capsule
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Usage numbers")
+        .accessibilityHint(
+            "Choose whether percentages show usage left or used"
+        )
+    }
+}
+
 struct DashboardContentView: View {
     @Bindable var store: UsageStore
-    @Binding var usageDisplayMode: UsageDisplayMode
+    let usageDisplayMode: UsageDisplayMode
     var providerOrder: [ProviderID] = ProviderID.allCases
     var resetWarningLeadTime: ResetWarningLeadTime = .defaultSelection
 
     var body: some View {
-        VStack(spacing: 8) {
-            header
-            providerRows
-        }
-        .padding([.horizontal, .top], 10)
-        .padding(.bottom, 6)
+        providerRows
+            .accessibilitySortPriority(1)
     }
 
     @ViewBuilder
@@ -177,13 +278,39 @@ struct DashboardContentView: View {
                 providerRowsContent
             }
             .scrollIndicators(.hidden)
+            .scrollEdgeEffectHidden(true, for: .all)
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .clear, location: 0.65),
+                            .init(color: .black, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 46)
+                    Color.black
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .clear, location: 0.35),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 44)
+                }
+            }
         } else {
             providerRowsContent
         }
     }
 
     private var providerRowsContent: some View {
-        LazyVStack(spacing: 8) {
+        LazyVStack(spacing: 9) {
             ForEach(visibleProviders) { provider in
                 if let state = store.states[provider] {
                     ProviderSectionView(
@@ -194,31 +321,12 @@ struct DashboardContentView: View {
                 }
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.top, 46)
+        .padding(.bottom, 44)
     }
 
     private var visibleProviders: [ProviderID] {
         providerOrder.filter(store.isProviderVisibleInDashboard)
-    }
-
-    private var header: some View {
-        HStack {
-            Text("AI Usage")
-                .font(.headline.weight(.semibold))
-            Spacer()
-            Picker("Numbers", selection: $usageDisplayMode) {
-                ForEach(UsageDisplayMode.allCases) { mode in
-                    Text(mode.title)
-                        .tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
-            .frame(width: 112)
-            .accessibilityLabel("Usage numbers")
-            .accessibilityHint("Choose whether percentages show usage left or used")
-        }
-        .padding(.horizontal, 4)
-        .frame(height: 28)
     }
 }
