@@ -463,6 +463,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             height: ceil(measuredSize.height)
         )
         hostingController.preferredContentSize = contentSize
+        hostingController.view.frame = NSRect(origin: .zero, size: contentSize)
         popover.contentViewController = hostingController
         popover.contentSize = contentSize
         panelRoute = route

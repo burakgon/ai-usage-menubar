@@ -6,6 +6,9 @@ struct ProviderSectionView: View {
     let displayMode: UsageDisplayMode
     let resetWarningInterval: TimeInterval
 
+    @Environment(\.colorScheme)
+    private var colorScheme
+
     @Environment(\.accessibilityReduceTransparency)
     private var reduceTransparency
 
@@ -62,15 +65,41 @@ struct ProviderSectionView: View {
 
             if state.isStale, let failure = state.failure {
                 Label(failure.message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption2)
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(UsagePalette.warning)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(
+                        UsagePalette.warning.opacity(
+                            colorScheme == .dark ? 0.14 : 0.11
+                        ),
+                        in: .rect(cornerRadius: 9)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(
+                                UsagePalette.warning.opacity(
+                                    colorScheme == .dark ? 0.32 : 0.30
+                                ),
+                                lineWidth: 0.75
+                            )
+                    )
                     .help(failure.message)
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
             }
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        // Clear glass with a neutral tint avoids .regular's downward shadow
+        // clipping at the first card's top corners; Reduce Transparency falls
+        // back to .regular so macOS supplies an opaque card surface.
+        .glassEffect(
+            reduceTransparency
+                ? .regular
+                : .clear.tint(UsagePalette.cardGlassTint(for: colorScheme)),
+            in: .rect(cornerRadius: 18)
+        )
     }
 
     private var providerHeader: some View {
